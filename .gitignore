@@ -7,3 +7,6 @@ __pycache__/
 dist/
 .env
 *.local.yaml
+
+# Full asset pack, kept locally for a future website; assets/ is what the repo uses
+oneglass-assets/
