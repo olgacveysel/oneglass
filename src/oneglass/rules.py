@@ -1,0 +1,95 @@
+"""Rules: which source assets must be covered by which system, in which state.
+
+A rule says: "for every asset in the source where <applies_to>, system <require.system> must have a
+record whose state is one of <require.state>."
+"""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any
+
+from pydantic import BaseModel, Field, field_validator
+
+from .models import Finding, Record, Status
+
+if TYPE_CHECKING:
+    from .engine import SystemResult
+
+
+def _as_str_list(value: Any) -> Any:
+    if isinstance(value, (str, int, bool)):
+        return [str(value)]
+    if isinstance(value, list):
+        return [str(v) for v in value]
+    return value
+
+
+class Requirement(BaseModel):
+    system: str
+    state: list[str] = Field(default_factory=lambda: ["present"])
+
+    @field_validator("state", mode="before")
+    @classmethod
+    def _listify(cls, value: Any) -> Any:
+        return _as_str_list(value)
+
+
+class Rule(BaseModel):
+    id: str
+    description: str = ""
+    # {"role": ["prod"], "status": ["active"]}: all keys must match an attribute of the source asset
+    applies_to: dict[str, list[str]] = Field(default_factory=dict)
+    require: Requirement
+
+    @field_validator("applies_to", mode="before")
+    @classmethod
+    def _listify_values(cls, value: Any) -> Any:
+        if isinstance(value, dict):
+            return {k: _as_str_list(v) for k, v in value.items()}
+        return value
+
+
+def applies(rule: Rule, asset: Record) -> bool:
+    for key, allowed in rule.applies_to.items():
+        if key not in asset.attributes:
+            return False
+        value = asset.attributes[key]
+        values = value if isinstance(value, list) else [value]
+        if not any(str(v) in allowed for v in values):
+            return False
+    return True
+
+
+def evaluate_rule(rule: Rule, asset: Record, result: SystemResult) -> Finding:
+    system = rule.require.system
+    wanted = rule.require.state
+    records = result.by_source.get(asset.native_id, [])
+
+    if any(r.state in wanted for r in records):
+        return Finding(rule_id=rule.id, status=Status.OK, system=system, asset=asset.name)
+    if records:
+        seen = ", ".join(sorted({r.state for r in records}))
+        return Finding(
+            rule_id=rule.id,
+            status=Status.UNHEALTHY,
+            system=system,
+            asset=asset.name,
+            detail=f"{system} reports '{seen}', wanted: {', '.join(wanted)}",
+        )
+    ambiguous = result.ambiguous_for.get(asset.native_id, [])
+    if ambiguous:
+        names = ", ".join(r.name for r in ambiguous)
+        return Finding(
+            rule_id=rule.id,
+            status=Status.AMBIGUOUS,
+            system=system,
+            asset=asset.name,
+            detail=f"{system} record(s) [{names}] could be this asset or another; add an alias",
+        )
+    return Finding(
+        rule_id=rule.id,
+        status=Status.MISSING,
+        system=system,
+        asset=asset.name,
+        detail=f"no record in {system}",
+    )

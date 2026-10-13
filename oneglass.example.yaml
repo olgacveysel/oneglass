@@ -1,0 +1,36 @@
+# Example config. This one uses the built-in demo adapters, so it runs with no real systems:
+#   oneglass check --config oneglass.example.yaml
+#
+# Secrets never go in this file. Real adapters read them from environment variables or files,
+# for example `token_env: NETBOX_TOKEN` (read-only API tokens only).
+
+source: netbox            # the system that says which machines should exist
+
+systems:
+  netbox: {type: demo-source}      # real: type: netbox
+  wazuh:  {type: demo-wazuh}       # real: type: wazuh
+  icinga: {type: demo-icinga}      # real: type: icinga2
+  itop:   {type: demo-itop}        # real: type: itop
+
+# Optional: map odd names in other systems to the name the source uses
+aliases: {}
+#  PRODAPI007: prod-api-07.example.net
+
+rules:
+  - id: wazuh-agent-active
+    description: Every production machine has an active Wazuh agent
+    applies_to: {role: prod}
+    require: {system: wazuh, state: active}
+
+  - id: icinga-host-exists
+    description: Every production machine is monitored in Icinga2
+    applies_to: {role: prod}
+    require: {system: icinga}
+
+  - id: itop-ci-exists
+    description: Every production machine has a configuration item in iTop
+    applies_to: {role: prod}
+    require: {system: itop}
+
+# Also report things these systems know that the source of truth does not
+orphans: [wazuh, icinga, itop]

@@ -1,0 +1,30 @@
+# Roadmap
+
+Each milestone ends with: tests green, `oneglass check` works end to end, README updated.
+
+## M0: skeleton (done)
+Core models, identity matching, rule engine, config, CLI (`check`, JSON output, exit codes), demo
+adapters with planted gaps, tests, strict typing.
+
+## M1: first real adapters (read-only)
+NetBox (source), Wazuh, Icinga2, iTop. Credentials from env or files. Pagination, timeouts, clear
+errors. Fixture-based tests with `respx`. First run on a real fleet; fix identity-matching surprises.
+Prometheus metrics output (text file or small endpoint).
+
+## M2: see it
+Web view (FastAPI + Jinja2 + HTMX): coverage table, filters, per-asset detail. Textual TUI. Aliases
+file workflow ("why is this ambiguous? add this alias").
+
+## M3: wider coverage and packaging
+More sources and targets (Atlassian Assets, Harvester/Proxmox/libvirt, Zabbix, backup freshness).
+Dockerfile, then a `docker-compose.yml` with Oneglass + Prometheus + Grafana and a ready dashboard,
+plus a mock-data mode so `docker compose up` works with no real systems.
+
+## M4: community
+Plugin entry points so third parties can ship adapters. Contributor guide. Optional: results from a
+host-audit tool (for example Nöbet) as just another system.
+
+## Known limits to address
+- A strong key that disagrees with a weaker one (uuid says A, name says B) is not flagged yet.
+- Shared IPs (VIPs, NAT) can cause ambiguity.
+- No history: each run is a fresh snapshot.

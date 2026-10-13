@@ -1,0 +1,45 @@
+"""Core data shapes.
+
+Everything an adapter returns is a Record. Everything the engine reports is a Finding.
+Keep this file small and boring: every other module depends on it.
+"""
+
+from __future__ import annotations
+
+from enum import StrEnum
+
+from pydantic import BaseModel, Field
+
+AttrValue = str | int | bool | list[str]
+
+
+class Record(BaseModel):
+    """One thing as one system sees it (a VM in NetBox, an agent in Wazuh, a host in Icinga2)."""
+
+    system: str  # the name given to the system in the config, e.g. "wazuh"
+    native_id: str  # the id inside that system
+    name: str
+    hostnames: list[str] = Field(default_factory=list)
+    ips: list[str] = Field(default_factory=list)
+    macs: list[str] = Field(default_factory=list)
+    uuids: list[str] = Field(default_factory=list)
+    # Normalized health word. "present" means "it exists"; adapters may use richer words,
+    # e.g. Wazuh: active / disconnected / never_connected. Rules say which words are acceptable.
+    state: str = "present"
+    attributes: dict[str, AttrValue] = Field(default_factory=dict)
+
+
+class Status(StrEnum):
+    OK = "ok"
+    MISSING = "missing"  # the system has no record of this asset
+    UNHEALTHY = "unhealthy"  # the system knows it, but not in an acceptable state
+    AMBIGUOUS = "ambiguous"  # a record might be this asset, but could be another one
+    ORPHAN = "orphan"  # the system knows a thing that is not in the source of truth
+
+
+class Finding(BaseModel):
+    rule_id: str
+    status: Status
+    system: str
+    asset: str  # name of the source asset (or of the orphan record)
+    detail: str = ""

@@ -1,0 +1,77 @@
+import json
+from pathlib import Path
+
+import pytest
+from typer.testing import CliRunner
+
+from oneglass.adapters.demo import demo_config
+from oneglass.cli import app
+from oneglass.config import Config, ConfigError, load_config
+from oneglass.engine import run
+from oneglass.models import Status
+
+EXAMPLE = Path(__file__).parent.parent / "oneglass.example.yaml"
+
+
+def gaps(report) -> set[tuple[str, str, str]]:  # type: ignore[no-untyped-def]
+    return {(f.rule_id, f.asset, f.status.value) for f in report.gaps}
+
+
+def test_demo_finds_exactly_the_planted_gaps() -> None:
+    report = run(demo_config())
+    assert gaps(report) == {
+        ("wazuh-agent-active", "app-02.example.net", "missing"),
+        ("wazuh-agent-active", "db-02.example.net", "unhealthy"),
+        ("icinga-host-exists", "vault-01.example.net", "missing"),
+        ("itop-ci-exists", "db-02.example.net", "missing"),
+        ("orphan", "old-build-box", "orphan"),
+        ("orphan", "staging-old.example.net", "orphan"),
+    }
+
+
+def test_demo_counts() -> None:
+    report = run(demo_config())
+    # 7 production machines x 3 rules; test-01 is not production so no rule applies to it
+    assert report.assets_checked == 7
+    assert report.checks == 21
+    ok = [f for f in report.findings if f.status is Status.OK]
+    assert len(ok) == 17
+
+
+def test_example_yaml_behaves_like_demo() -> None:
+    assert gaps(run(load_config(EXAMPLE))) == gaps(run(demo_config()))
+
+
+def test_rule_with_unknown_system_is_rejected() -> None:
+    with pytest.raises(ValueError, match="not a defined system"):
+        Config.model_validate(
+            {
+                "source": "nb",
+                "systems": {"nb": {"type": "demo-source"}},
+                "rules": [{"id": "r", "require": {"system": "ghost"}}],
+            }
+        )
+
+
+def test_unknown_adapter_type_is_a_clear_error() -> None:
+    cfg = Config.model_validate({"source": "nb", "systems": {"nb": {"type": "nope"}}, "rules": []})
+    with pytest.raises(ConfigError, match="unknown type 'nope'"):
+        run(cfg)
+
+
+def test_cli_demo_exits_1_when_gaps_exist() -> None:
+    result = CliRunner().invoke(app, ["check", "--demo"])
+    assert result.exit_code == 1
+    assert "6 gaps" in result.output
+
+
+def test_cli_json_is_valid() -> None:
+    result = CliRunner().invoke(app, ["check", "--demo", "--format", "json"])
+    assert result.exit_code == 1
+    data = json.loads(result.output)
+    assert data["checks"] == 21
+
+
+def test_cli_needs_config_or_demo() -> None:
+    result = CliRunner().invoke(app, ["check"])
+    assert result.exit_code == 2
