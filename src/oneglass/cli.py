@@ -55,6 +55,8 @@ def check(
     """Compare every system against the source of truth and list what is missing."""
     if fmt not in ("table", "json"):
         _fail("--format must be 'table' or 'json'")
+    if config is not None and demo:
+        _fail("give either --config FILE or --demo, not both")
     if config is None and not demo:
         _fail("give --config FILE, or try --demo")
     try:

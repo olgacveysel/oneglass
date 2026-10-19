@@ -118,6 +118,38 @@ def test_unknown_key_message_is_plain(write_config: WriteConfig) -> None:
     assert "  rule: unknown key, check the spelling" in str(info.value)
 
 
+UMLAUT_CONFIG = (
+    BASE + "rules:\n  - {id: r, description: Prüfung für Icinga, require: {system: icinga}}\n"
+)
+
+
+def test_config_is_read_as_utf8(tmp_path: Path) -> None:
+    # Windows would otherwise decode with its locale code page (cp1252) and garble the text
+    path = tmp_path / "oneglass.yaml"
+    path.write_bytes(UMLAUT_CONFIG.encode("utf-8"))
+    assert load_config(path).rules[0].description == "Prüfung für Icinga"
+
+
+def test_utf8_with_byte_order_mark_is_fine(tmp_path: Path) -> None:
+    # Notepad and PowerShell's Out-File -Encoding utf8 write one
+    path = tmp_path / "oneglass.yaml"
+    path.write_bytes(UMLAUT_CONFIG.encode("utf-8-sig"))
+    assert load_config(path).rules[0].description == "Prüfung für Icinga"
+
+
+def test_a_file_that_is_not_utf8_is_a_clear_error(tmp_path: Path) -> None:
+    # Windows PowerShell 5.1 writes UTF-16 with `>`
+    path = tmp_path / "oneglass.yaml"
+    path.write_bytes(BASE.encode("utf-16"))
+    with pytest.raises(ConfigError, match="is not UTF-8 text; save it as UTF-8"):
+        load_config(path)
+
+
+def test_an_empty_file_is_a_clear_error(write_config: WriteConfig) -> None:
+    with pytest.raises(ConfigError, match="the file is empty"):
+        load_config(write_config(""))
+
+
 def test_two_systems_of_the_same_type_are_allowed(write_config: WriteConfig) -> None:
     text = """
 source: netbox

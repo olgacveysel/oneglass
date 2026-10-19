@@ -127,6 +127,12 @@ def test_allow_empty_accepts_a_run_that_checked_nothing(write_config: WriteConfi
     assert result.exit_code == 0
 
 
+def test_demo_and_config_together_is_an_error(write_config: WriteConfig) -> None:
+    result = check("--demo", "--config", str(write_config(NO_RULES)))
+    assert result.exit_code == 2
+    assert result.stderr == "error: give either --config FILE or --demo, not both\n"
+
+
 def test_tracebacks_never_show_local_variables() -> None:
     # locals can hold tokens; do not depend on Typer's default
     assert app.pretty_exceptions_show_locals is False

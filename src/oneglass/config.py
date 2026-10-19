@@ -108,11 +108,16 @@ class Config(BaseModel):
 
 def load_config(path: Path) -> Config:
     try:
-        data = yaml.safe_load(path.read_text())
+        # always UTF-8, whatever the platform's code page; PyYAML skips a byte order mark
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
     except OSError as exc:
         raise ConfigError(f"cannot read {path}: {exc}") from exc
+    except UnicodeDecodeError as exc:
+        raise ConfigError(f"cannot read {path}: it is not UTF-8 text; save it as UTF-8") from exc
     except yaml.YAMLError as exc:
         raise ConfigError(f"cannot parse {path}: {_yaml_problem(exc)}") from exc
+    if data is None:
+        raise ConfigError(f"invalid config {path}: the file is empty")
     try:
         return Config.model_validate(data)
     except ValidationError as exc:
