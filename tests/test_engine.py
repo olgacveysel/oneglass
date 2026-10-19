@@ -230,6 +230,46 @@ def test_short_names_off_from_the_config_reaches_matching() -> None:
     assert finding.status is Status.MISSING
 
 
+def test_ambiguous_records_are_reported_even_when_no_rule_needs_them() -> None:
+    source = [
+        {"native_id": "vm:1", "name": "web-01.prod.example.net", "attributes": {"role": "test"}},
+        {"native_id": "vm:2", "name": "web-01.dev.example.net", "attributes": {"role": "test"}},
+        {"native_id": "vm:3", "name": "db-01.example.net", "attributes": {"role": "prod"}},
+    ]
+    target = [{"native_id": "1", "name": "WEB-01"}, {"native_id": "2", "name": "db-01.example.net"}]
+    report = run(records_config(source, target, applies_to={"role": "prod"}))
+    [finding] = report.gaps
+    assert (finding.rule_id, finding.asset, finding.status) == (
+        "ambiguous",
+        "WEB-01",
+        Status.AMBIGUOUS,
+    )
+    assert finding.detail == (
+        "could be web-01.dev.example.net or web-01.prod.example.net; add an alias"
+    )
+    # nothing a rule checks depends on it, so like an orphan it is a warning
+    assert finding.severity is Severity.WARNING
+    assert report.failing(Severity.ERROR) == []
+
+
+def test_a_stray_duplicate_is_reported_even_when_every_machine_is_covered() -> None:
+    source = [
+        {"native_id": "vm:1", "name": "web-01.prod.example.net"},
+        {"native_id": "vm:2", "name": "web-01.dev.example.net"},
+    ]
+    target = [
+        {"native_id": "1", "name": "web-01.prod.example.net"},
+        {"native_id": "2", "name": "web-01.dev.example.net"},
+        {"native_id": "3", "name": "WEB-01"},  # an old agent nobody removed
+    ]
+    report = run(records_config(source, target))
+    assert {(f.rule_id, f.asset, f.status) for f in report.findings} == {
+        ("agent", "web-01.prod.example.net", Status.OK),
+        ("agent", "web-01.dev.example.net", Status.OK),
+        ("ambiguous", "WEB-01", Status.AMBIGUOUS),
+    }
+
+
 def test_cli_demo_exits_1_when_gaps_exist() -> None:
     result = CliRunner().invoke(app, ["check", "--demo"])
     assert result.exit_code == 1

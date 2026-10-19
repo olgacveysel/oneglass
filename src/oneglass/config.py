@@ -19,7 +19,7 @@ from pydantic import (
 
 from .rules import Rule
 
-RESERVED_RULE_IDS = {"orphan", "unavailable"}  # used by findings the engine makes itself
+RESERVED_RULE_IDS = {"orphan", "unavailable", "ambiguous"}  # ids of findings the engine makes
 
 # Keys that hold a secret. Keys ending in _env or _file only say where a secret is, which is fine.
 SECRET_KEYS = {

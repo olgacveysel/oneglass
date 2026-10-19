@@ -48,7 +48,7 @@ def test_duplicate_rule_ids_are_rejected(write_config: WriteConfig) -> None:
         load_config(write_config(text))
 
 
-@pytest.mark.parametrize("rule_id", ["orphan", "unavailable"])
+@pytest.mark.parametrize("rule_id", ["orphan", "unavailable", "ambiguous"])
 def test_rule_ids_used_by_the_engine_are_reserved(write_config: WriteConfig, rule_id: str) -> None:
     text = BASE + f"rules:\n  - {{id: {rule_id}, require: {{system: icinga}}}}\n"
     with pytest.raises(ConfigError, match=f"rule id '{rule_id}' is reserved"):

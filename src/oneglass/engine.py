@@ -23,7 +23,8 @@ class SystemResult:
     """What one system knows, grouped by which source asset each record belongs to."""
 
     by_source: dict[str, list[Match]] = field(default_factory=dict)
-    ambiguous_for: dict[str, list[Match]] = field(default_factory=dict)  # by candidate
+    ambiguous: list[Match] = field(default_factory=list)  # records that could be several machines
+    ambiguous_for: dict[str, list[Match]] = field(default_factory=dict)  # the same, by candidate
     orphans: list[Record] = field(default_factory=list)
 
 
@@ -99,6 +100,7 @@ def run(config: Config) -> Report:
             if match.source_id:
                 result.by_source.setdefault(match.source_id, []).append(match)
             elif match.candidates:
+                result.ambiguous.append(match)
                 for candidate in match.candidates:
                     result.ambiguous_for.setdefault(candidate, []).append(match)
             else:
@@ -108,6 +110,7 @@ def run(config: Config) -> Report:
     findings = [_unavailable(name, exc, config) for name, exc in failed.items()]
     checked: set[str] = set()
     checks = 0
+    explained: set[tuple[str, str]] = set()  # (system, asset) a rule reported as ambiguous
     for rule in config.rules:
         if rule.require.system in failed:
             continue  # skipped, not missing: the unavailable finding already says why
@@ -116,7 +119,10 @@ def run(config: Config) -> Report:
                 continue
             checks += 1
             checked.add(asset.native_id)
-            findings.append(evaluate_rule(rule, asset, results[rule.require.system]))
+            finding = evaluate_rule(rule, asset, results[rule.require.system])
+            if finding.status is Status.AMBIGUOUS:
+                explained.add((rule.require.system, asset.native_id))
+            findings.append(finding)
 
     for system in config.orphans:
         if system in failed:
@@ -131,6 +137,14 @@ def run(config: Config) -> Report:
                     detail=f"{system} knows '{record.name}' but the source of truth does not",
                 )
             )
+
+    # Every ambiguous record is reported, even one no rule finding mentions (a stray duplicate)
+    names = {source.native_id: source.name for source in sources}
+    for system, result in results.items():
+        for match in result.ambiguous:
+            if not any((system, candidate) in explained for candidate in match.candidates):
+                findings.append(_unexplained_ambiguity(system, match, names))
+
     report = Report(
         source_assets=len(sources),
         assets_checked=len(checked),
@@ -166,6 +180,23 @@ def _check_unique_ids(system: str, sources: list[Record]) -> None:
         f"source '{system}' returned duplicate ids: {shown}. Every machine needs its own id; "
         "an adapter that reads several kinds of objects should prefix the kind, e.g. 'vm:5', "
         "'device:5'"
+    )
+
+
+def _unexplained_ambiguity(system: str, match: Match, names: dict[str, str]) -> Finding:
+    """No rule checked the machines this record could be, so like an orphan it is a warning."""
+    if match.conflict:
+        detail = f"{match.conflict}; fix the data in one of the systems"
+    else:
+        could_be = " or ".join(sorted(names[candidate] for candidate in match.candidates))
+        detail = f"could be {could_be}; add an alias"
+    return Finding(
+        rule_id="ambiguous",
+        status=Status.AMBIGUOUS,
+        severity=Severity.WARNING,
+        system=system,
+        asset=match.record.name,
+        detail=detail,
     )
 
 
