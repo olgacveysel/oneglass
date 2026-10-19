@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -14,6 +15,17 @@ class Broken(Adapter):
 
     def fetch(self) -> list[Record]:
         raise ConnectionError("connection refused\nsecond line that must not be shown")
+
+
+class BadOptions(Adapter):
+    """An adapter that rejects its options when it is created, e.g. an unset token_env."""
+
+    def __init__(self, name: str, options: dict[str, Any]) -> None:
+        super().__init__(name, options)
+        raise KeyError("NETBOX_TOKEN")
+
+    def fetch(self) -> list[Record]:
+        return []
 
 
 class Empty(Adapter):
@@ -40,6 +52,7 @@ class DuplicateIds(Adapter):
 def test_adapters(monkeypatch: pytest.MonkeyPatch) -> None:
     """Make the misbehaving adapters available to every test; the registry is restored after."""
     monkeypatch.setitem(REGISTRY, "test-broken", Broken)
+    monkeypatch.setitem(REGISTRY, "test-bad-options", BadOptions)
     monkeypatch.setitem(REGISTRY, "test-empty", Empty)
     monkeypatch.setitem(REGISTRY, "test-duplicate-ids", DuplicateIds)
 

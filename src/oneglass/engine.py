@@ -62,7 +62,10 @@ def build_adapters(config: Config) -> dict[str, Adapter]:
         if system.type not in REGISTRY:
             known = ", ".join(sorted(REGISTRY))
             raise ConfigError(f"system '{name}': unknown type '{system.type}' (known: {known})")
-        adapters[name] = REGISTRY[system.type](name, system.options)
+        try:
+            adapters[name] = REGISTRY[system.type](name, system.options)
+        except Exception as exc:  # the adapter rejected its options, e.g. an unset token_env
+            raise ConfigError(f"system '{name}': {describe(exc)}") from exc
     return adapters
 
 

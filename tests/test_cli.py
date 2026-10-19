@@ -93,6 +93,13 @@ def test_debug_shows_tracebacks_of_unavailable_systems(write_config: WriteConfig
     assert "second line that must not be shown" in result.stderr  # the full error, on request
 
 
+def test_adapter_that_fails_on_creation_is_named(write_config: WriteConfig) -> None:
+    text = BROKEN_TARGET.replace("type: test-broken", "type: test-bad-options")
+    result = check("--config", str(write_config(text)))
+    assert result.exit_code == 2
+    assert result.stderr == "error: system 'wazuh': KeyError: 'NETBOX_TOKEN'\n"
+
+
 def test_unexpected_error_exits_2_without_traceback(monkeypatch: pytest.MonkeyPatch) -> None:
     def boom(config: Config) -> Report:
         raise RuntimeError("boom")
