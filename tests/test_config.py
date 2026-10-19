@@ -53,6 +53,71 @@ def test_rule_ids_used_by_the_engine_are_reserved(write_config: WriteConfig, rul
         load_config(write_config(text))
 
 
+SECRET = "s3cr3t-do-not-print"
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        f"{{token: {SECRET}}}",
+        f"{{Password: {SECRET}}}",
+        f"{{api-key: {SECRET}}}",
+        f"{{client_secret: {SECRET}}}",
+        f"{{auth: {{access_token: {SECRET}}}}}",
+        f"{{headers: [{{private_key: {SECRET}}}]}}",
+    ],
+    ids=["token", "Password", "api-key", "client_secret", "nested", "in a list"],
+)
+def test_secrets_in_the_config_are_rejected(write_config: WriteConfig, options: str) -> None:
+    text = f"source: netbox\nsystems:\n  netbox: {{type: demo-source, options: {options}}}\n"
+    with pytest.raises(ConfigError) as info:
+        load_config(write_config(text))
+    message = str(info.value)
+    assert "looks like a secret" in message
+    assert "token_env" in message and "token_file" in message
+    assert SECRET not in message
+
+
+@pytest.mark.parametrize(
+    "options", ["{token_env: NETBOX_TOKEN}", "{token_file: /run/secrets/netbox}", "{tokens: 3}"]
+)
+def test_secret_references_are_fine(write_config: WriteConfig, options: str) -> None:
+    text = f"source: netbox\nsystems:\n  netbox: {{type: demo-source, options: {options}}}\n"
+    load_config(write_config(text))
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # wrong type for options
+        f"source: netbox\nsystems:\n  netbox: {{type: demo-source, options: {SECRET}}}\n",
+        # misspelt key next to a value
+        f"source: netbox\nsystems:\n  netbox: {{typ: {SECRET}}}\n",
+        # the whole file is a string
+        f"{SECRET}\n",
+    ],
+    ids=["wrong type", "unknown key", "not a mapping"],
+)
+def test_validation_errors_never_print_input_values(write_config: WriteConfig, text: str) -> None:
+    with pytest.raises(ConfigError) as info:
+        load_config(write_config(text))
+    assert SECRET not in str(info.value)
+
+
+def test_yaml_errors_give_the_position_but_not_the_line(write_config: WriteConfig) -> None:
+    # PyYAML's own message quotes the broken line, which could hold a pasted token
+    text = f'source: netbox\nsystems:\n  netbox: {{type: demo-source, options: {{x: "{SECRET}}}\n'
+    with pytest.raises(ConfigError, match=r"line \d+, column \d+") as info:
+        load_config(write_config(text))
+    assert SECRET not in str(info.value)
+
+
+def test_unknown_key_message_is_plain(write_config: WriteConfig) -> None:
+    with pytest.raises(ConfigError) as info:
+        load_config(write_config(BASE + "rule: []\n"))
+    assert "  rule: unknown key, check the spelling" in str(info.value)
+
+
 def test_two_systems_of_the_same_type_are_allowed(write_config: WriteConfig) -> None:
     text = """
 source: netbox

@@ -13,9 +13,45 @@ from .rules import Rule
 
 RESERVED_RULE_IDS = {"orphan", "unavailable"}  # used by findings the engine makes itself
 
+# Keys that hold a secret. Keys ending in _env or _file only say where a secret is, which is fine.
+SECRET_KEYS = {
+    "token",
+    "password",
+    "passwd",
+    "secret",
+    "api_key",
+    "apikey",
+    "client_secret",
+    "private_key",
+}
+SECRET_SUFFIXES = ("_token", "_password", "_secret")
+REFERENCE_SUFFIXES = ("_env", "_file")
+
 
 class ConfigError(Exception):
     pass
+
+
+def looks_secret(key: str) -> bool:
+    key = key.strip().lower().replace("-", "_")
+    if key.endswith(REFERENCE_SUFFIXES):
+        return False
+    return key in SECRET_KEYS or key.endswith(SECRET_SUFFIXES)
+
+
+def secret_keys(value: Any, path: str = "") -> list[str]:
+    """The path of every key under value (dicts and lists, any depth) that looks like a secret."""
+    found: list[str] = []
+    if isinstance(value, dict):
+        for key, item in value.items():
+            here = f"{path}.{key}" if path else str(key)
+            if looks_secret(str(key)):
+                found.append(here)
+            found += secret_keys(item, here)
+    elif isinstance(value, list):
+        for i, item in enumerate(value):
+            found += secret_keys(item, f"{path}[{i}]")
+    return found
 
 
 class SystemConfig(BaseModel):
@@ -23,6 +59,19 @@ class SystemConfig(BaseModel):
 
     type: str  # which adapter to use, e.g. "netbox", "wazuh", "demo-source"
     options: dict[str, Any] = Field(default_factory=dict)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _no_secrets(cls, data: Any) -> Any:
+        found = secret_keys(data)
+        if found:
+            looks = "looks like a secret" if len(found) == 1 else "look like secrets"
+            raise ValueError(
+                f"{', '.join(found)} {looks}. Secrets never go in the config file; read them from "
+                "the environment or a file, e.g. token_env: NETBOX_TOKEN or "
+                "token_file: /run/secrets/netbox"
+            )
+        return data
 
 
 class Config(BaseModel):
@@ -60,9 +109,32 @@ class Config(BaseModel):
 def load_config(path: Path) -> Config:
     try:
         data = yaml.safe_load(path.read_text())
-    except (OSError, yaml.YAMLError) as exc:
+    except OSError as exc:
         raise ConfigError(f"cannot read {path}: {exc}") from exc
+    except yaml.YAMLError as exc:
+        raise ConfigError(f"cannot parse {path}: {_yaml_problem(exc)}") from exc
     try:
         return Config.model_validate(data)
     except ValidationError as exc:
-        raise ConfigError(f"invalid config {path}:\n{exc}") from exc
+        raise ConfigError(f"invalid config {path}:\n{_describe(exc)}") from exc
+
+
+def _yaml_problem(exc: yaml.YAMLError) -> str:
+    # str(exc) quotes the broken line, which could hold a pasted secret: give the position only
+    if isinstance(exc, yaml.MarkedYAMLError) and exc.problem_mark is not None:
+        mark = exc.problem_mark
+        return f"{exc.problem} at line {mark.line + 1}, column {mark.column + 1}"
+    return "not valid YAML"
+
+
+def _describe(exc: ValidationError) -> str:
+    """One line per problem: where and what. Never the value, which could be a secret."""
+    lines = []
+    for error in exc.errors(include_url=False, include_context=False, include_input=False):
+        where = ".".join(str(part) for part in error["loc"])
+        if error["type"] == "extra_forbidden":
+            what = "unknown key, check the spelling"
+        else:
+            what = error["msg"].removeprefix("Value error, ")
+        lines.append(f"  {where}: {what}" if where else f"  {what}")
+    return "\n".join(lines)
