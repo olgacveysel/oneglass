@@ -1,6 +1,7 @@
 """Config loading and validation: mistakes must be errors, never a silent "all clear"."""
 
 from collections.abc import Callable
+from ipaddress import ip_network
 from pathlib import Path
 
 import pytest
@@ -29,8 +30,9 @@ systems:
             "apply_to",
         ),
         (BASE + "rules:\n  - {id: r, require: {system: icinga, states: [present]}}\n", "states"),
+        (BASE + "matching: {ignore_ip: []}\n", "ignore_ip"),
     ],
-    ids=["top level", "top level list", "system", "rule", "requirement"],
+    ids=["top level", "top level list", "system", "rule", "requirement", "matching"],
 )
 def test_unknown_keys_are_rejected(write_config: WriteConfig, text: str, key: str) -> None:
     with pytest.raises(ConfigError, match=rf"\b{key}\b"):
@@ -148,6 +150,19 @@ def test_a_file_that_is_not_utf8_is_a_clear_error(tmp_path: Path) -> None:
 def test_an_empty_file_is_a_clear_error(write_config: WriteConfig) -> None:
     with pytest.raises(ConfigError, match="the file is empty"):
         load_config(write_config(""))
+
+
+def test_ignore_ips_are_networks(write_config: WriteConfig) -> None:
+    config = load_config(
+        write_config(BASE + "matching: {ignore_ips: [10.99.0.0/16, 'fd00::/8']}\n")
+    )
+    assert config.matching.ignore_ips == [ip_network("10.99.0.0/16"), ip_network("fd00::/8")]
+
+
+def test_ignore_ips_must_be_networks(write_config: WriteConfig) -> None:
+    with pytest.raises(ConfigError, match=r"matching\.ignore_ips\.1: ") as info:
+        load_config(write_config(BASE + "matching: {ignore_ips: [10.99.0.0/16, 10.0.0.0/33]}\n"))
+    assert "10.0.0.0/33" not in str(info.value)
 
 
 def test_two_systems_of_the_same_type_are_allowed(write_config: WriteConfig) -> None:

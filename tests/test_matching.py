@@ -1,3 +1,5 @@
+from ipaddress import ip_network
+
 from oneglass.matching import Matcher, identity, norm_mac
 from oneglass.models import Record
 
@@ -83,6 +85,63 @@ def test_an_alias_can_name_an_ip_named_record() -> None:
     sources = [rec("nb", "1", "web-01.example.net")]
     matcher = Matcher(sources, aliases={"192.0.2.11": "web-01.example.net"})
     assert matcher.match(rec("icinga", "a", "192.0.2.11")).source_id == "1"
+
+
+NOISE_IPS = ["127.0.0.1", "::1", "169.254.10.1", "fe80::1", "0.0.0.0", "224.0.0.1", "172.17.0.1"]
+
+
+def test_ips_that_identify_no_machine_are_ignored() -> None:
+    # loopback, link-local, unspecified, multicast and Docker's default bridge
+    sources = [
+        rec("nb", "A", "web-01.example.net", ips=["10.0.0.5"]),
+        rec("nb", "B", "docker-01.example.net", ips=["10.0.0.6", *NOISE_IPS]),
+    ]
+    match = Matcher(sources).match(rec("x", "a", "something", ips=["10.0.0.5", *NOISE_IPS]))
+    assert (match.source_id, match.reason) == ("A", "ip")
+
+
+def test_an_ip_on_several_source_machines_is_ignored() -> None:
+    # a keepalived VIP that NetBox lists on both nodes
+    sources = [
+        rec("nb", "A", "lb-01.example.net", ips=["10.0.0.1", "10.0.0.100"]),
+        rec("nb", "B", "lb-02.example.net", ips=["10.0.0.2", "10.0.0.100"]),
+    ]
+    match = Matcher(sources).match(rec("x", "a", "LB-01", ips=["10.0.0.100"]))
+    assert (match.source_id, match.reason) == ("A", "short")
+
+
+def test_a_mac_on_several_source_machines_is_ignored() -> None:
+    # a VRRP virtual MAC, or a cloned VM that kept its template's MAC
+    shared = "00:00:5e:00:01:01"
+    sources = [
+        rec("nb", "A", "a.example.net", macs=[shared, "52:54:00:00:00:01"]),
+        rec("nb", "B", "b.example.net", macs=[shared]),
+    ]
+    match = Matcher(sources).match(
+        rec("x", "r", "x", macs=["00-00-5E-00-01-01", "52:54:00:00:00:01"])
+    )
+    assert (match.source_id, match.reason) == ("A", "mac")
+
+
+def test_placeholder_macs_and_uuids_are_ignored() -> None:
+    placeholders = {
+        "macs": ["00:00:00:00:00:00", "ff:ff:ff:ff:ff:ff", "01:00:5e:00:00:01"],
+        "uuids": ["00000000-0000-0000-0000-000000000000", "FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF"],
+    }
+    sources = [rec("nb", "A", "a.example.net", **placeholders), rec("nb", "B", "b.example.net")]
+    match = Matcher(sources).match(rec("x", "r", "b.example.net", **placeholders))
+    assert (match.source_id, match.reason) == ("B", "fqdn")
+
+
+def test_more_networks_can_be_ignored() -> None:
+    sources = [
+        rec("nb", "A", "a.example.net", ips=["10.99.0.1"]),
+        rec("nb", "B", "b.example.net", ips=["10.0.0.2"]),
+    ]
+    record = rec("x", "r", "r", ips=["10.99.0.1", "10.0.0.2"])
+    assert Matcher(sources).match(record).candidates == ["A", "B"]
+    match = Matcher(sources, ignore_ips=[ip_network("10.99.0.0/16")]).match(record)
+    assert (match.source_id, match.reason) == ("B", "ip")
 
 
 def test_unknown_record_has_no_match() -> None:

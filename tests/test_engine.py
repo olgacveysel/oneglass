@@ -1,6 +1,7 @@
 import json
 import re
 from pathlib import Path
+from typing import Any
 
 import pytest
 from typer.testing import CliRunner
@@ -150,6 +151,42 @@ def test_demo_source_ids_are_namespaced_by_kind() -> None:
     netbox = demo_config().systems["netbox"]
     records = REGISTRY[netbox.type]("netbox", netbox.options).fetch()
     assert all(re.fullmatch(r"vm:\d+", r.native_id) for r in records)
+
+
+def records_config(
+    source: list[dict[str, Any]],
+    target: list[dict[str, Any]],
+    matching: dict[str, Any] | None = None,
+    applies_to: dict[str, Any] | None = None,
+) -> Config:
+    """A config whose source and wazuh return the given records, with one rule for wazuh."""
+    return Config.model_validate(
+        {
+            "source": "netbox",
+            "systems": {
+                "netbox": {"type": "test-records", "options": {"records": source}},
+                "wazuh": {"type": "test-records", "options": {"records": target}},
+            },
+            "rules": [
+                {"id": "agent", "applies_to": applies_to or {}, "require": {"system": "wazuh"}}
+            ],
+            "matching": matching or {},
+        }
+    )
+
+
+def test_ignore_ips_from_the_config_reaches_matching() -> None:
+    source = [
+        {"native_id": "vm:1", "name": "a.example.net", "ips": ["10.99.0.1"]},
+        {"native_id": "vm:2", "name": "b.example.net", "ips": ["10.0.0.2"]},
+    ]
+    target = [{"native_id": "1", "name": "agent", "ips": ["10.99.0.1", "10.0.0.2"]}]
+    assert {f.status for f in run(records_config(source, target)).findings} == {Status.AMBIGUOUS}
+    tuned = run(records_config(source, target, matching={"ignore_ips": ["10.99.0.0/16"]}))
+    assert {(f.asset, f.status) for f in tuned.findings} == {
+        ("a.example.net", Status.MISSING),
+        ("b.example.net", Status.OK),
+    }
 
 
 def test_cli_demo_exits_1_when_gaps_exist() -> None:

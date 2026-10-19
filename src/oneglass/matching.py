@@ -12,11 +12,17 @@ names.
 from __future__ import annotations
 
 import ipaddress
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 from .models import Record
 
+IPNetwork = ipaddress.IPv4Network | ipaddress.IPv6Network
+
 KIND_ORDER = ("uuid", "mac", "fqdn", "ip", "short")
+HARD_KINDS = ("uuid", "mac", "ip")  # what a machine has, as opposed to what it is called
+# Every Docker host has 172.17.0.1 on its default bridge. More: matching.ignore_ips in the config.
+IGNORED_NETWORKS = (ipaddress.ip_network("172.17.0.0/16"),)
 
 
 def norm_host(name: str) -> str:
@@ -37,8 +43,38 @@ def norm_ip(ip: str) -> str:
         return ""
 
 
-def identity(record: Record, aliases: dict[str, str]) -> dict[str, set[str]]:
-    """All the normalized identity values a record offers, grouped by kind."""
+def norm_uuid(uuid: str) -> str:
+    return uuid.strip().strip("{}").lower()
+
+
+# The informative_* checks say whether a value can tell one machine from another. Values that many
+# machines have would only ever produce false matches or make a whole step ambiguous.
+
+
+def informative_uuid(uuid: str) -> bool:
+    digits = set(uuid.replace("-", ""))
+    return bool(digits) and digits != {"0"} and digits != {"f"}  # placeholders: all 0, all f
+
+
+def informative_mac(mac: str) -> bool:
+    # all-zero; multicast and broadcast (lowest bit of the first byte) belong to no single NIC
+    return mac != "00:00:00:00:00:00" and not int(mac[:2], 16) & 1
+
+
+def informative_ip(ip: str, ignored: Sequence[IPNetwork]) -> bool:
+    address = ipaddress.ip_address(ip)
+    if address.is_loopback or address.is_link_local or address.is_unspecified:
+        return False
+    if address.is_multicast:
+        return False
+    return not any(address in network for network in ignored)
+
+
+def identity(
+    record: Record, aliases: dict[str, str], ignored: Sequence[IPNetwork] = IGNORED_NETWORKS
+) -> dict[str, set[str]]:
+    """All the normalized identity values a record offers, grouped by kind, without the ones that
+    cannot tell machines apart."""
     hosts: set[str] = set()
     ips = {i for i in map(norm_ip, record.ips) if i}
     for name in [record.name, *record.hostnames]:
@@ -50,10 +86,10 @@ def identity(record: Record, aliases: dict[str, str]) -> dict[str, set[str]]:
         else:
             hosts.add(host)
     return {
-        "uuid": {u.strip().lower() for u in record.uuids if u.strip()},
-        "mac": {m for m in map(norm_mac, record.macs) if m},
+        "uuid": {u for u in map(norm_uuid, record.uuids) if informative_uuid(u)},
+        "mac": {m for m in map(norm_mac, record.macs) if m and informative_mac(m)},
         "fqdn": {h for h in hosts if "." in h},
-        "ip": ips,
+        "ip": {i for i in ips if informative_ip(i, ignored)},
         "short": {h.split(".")[0] for h in hosts},
     }
 
@@ -67,17 +103,29 @@ class Match:
 
 
 class Matcher:
-    def __init__(self, sources: list[Record], aliases: dict[str, str] | None = None) -> None:
+    def __init__(
+        self,
+        sources: list[Record],
+        aliases: dict[str, str] | None = None,
+        ignore_ips: Sequence[IPNetwork] = (),
+    ) -> None:
         # aliases: {"PRODAPI007": "prod-api-07.example.net"} (odd name -> the name the source uses)
         self.aliases = {norm_host(k): norm_host(v) for k, v in (aliases or {}).items()}
+        self.ignored = (*IGNORED_NETWORKS, *ignore_ips)
         self._index: dict[str, dict[str, set[str]]] = {kind: {} for kind in KIND_ORDER}
         for source in sources:
-            for kind, values in identity(source, self.aliases).items():
+            for kind, values in identity(source, self.aliases, self.ignored).items():
                 for value in values:
                     self._index[kind].setdefault(value, set()).add(source.native_id)
+        # An IP, MAC or UUID on several source machines (a VIP, a cloned VM) cannot tell them
+        # apart: forget it, so it never makes a step ambiguous.
+        for kind in HARD_KINDS:
+            shared = [value for value, ids in self._index[kind].items() if len(ids) > 1]
+            for value in shared:
+                del self._index[kind][value]
 
     def match(self, record: Record) -> Match:
-        ident = identity(record, self.aliases)
+        ident = identity(record, self.aliases, self.ignored)
         for kind in KIND_ORDER:
             found: set[str] = set()
             for value in ident[kind]:

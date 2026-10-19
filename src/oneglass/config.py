@@ -7,7 +7,14 @@ from pathlib import Path
 from typing import Any
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    IPvAnyNetwork,
+    ValidationError,
+    model_validator,
+)
 
 from .rules import Rule
 
@@ -74,12 +81,21 @@ class SystemConfig(BaseModel):
         return data
 
 
+class MatchingConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    # Networks whose addresses tell machines apart for nothing (NAT pools, VIP ranges). Added to
+    # the built-in list: loopback, link-local, multicast and Docker's default bridge 172.17.0.0/16.
+    ignore_ips: list[IPvAnyNetwork] = Field(default_factory=list)
+
+
 class Config(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     source: str  # name of the system that is the source of truth
     systems: dict[str, SystemConfig]
     aliases: dict[str, str] = Field(default_factory=dict)
+    matching: MatchingConfig = Field(default_factory=MatchingConfig)
     rules: list[Rule] = Field(default_factory=list)
     orphans: list[str] = Field(default_factory=list)  # systems to check for unknown records
 

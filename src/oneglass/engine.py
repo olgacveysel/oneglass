@@ -76,7 +76,7 @@ def run(config: Config) -> Report:
     except Exception as exc:
         raise RunError(f"source '{config.source}' could not be read: {describe(exc)}") from exc
     _check_unique_ids(config.source, sources)
-    matcher = Matcher(sources, config.aliases)
+    matcher = Matcher(sources, config.aliases, ignore_ips=config.matching.ignore_ips)
 
     results: dict[str, SystemResult] = {}
     failed: dict[str, Exception] = {}
