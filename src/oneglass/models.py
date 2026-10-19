@@ -17,7 +17,7 @@ class Record(BaseModel):
     """One thing as one system sees it (a VM in NetBox, an agent in Wazuh, a host in Icinga2)."""
 
     system: str  # the name given to the system in the config, e.g. "wazuh"
-    native_id: str  # the id inside that system
+    native_id: str  # the id inside that system; unique per source, e.g. "vm:5" (kind:id)
     name: str
     hostnames: list[str] = Field(default_factory=list)
     ips: list[str] = Field(default_factory=list)

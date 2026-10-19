@@ -1,9 +1,11 @@
 import json
+import re
 from pathlib import Path
 
 import pytest
 from typer.testing import CliRunner
 
+from oneglass.adapters import REGISTRY
 from oneglass.adapters.demo import demo_config
 from oneglass.cli import app
 from oneglass.config import Config, ConfigError, load_config
@@ -105,6 +107,36 @@ def test_source_failure_stops_the_run() -> None:
     )
     with pytest.raises(RunError, match="^source 'netbox' could not be read: ConnectionError: "):
         run(cfg)
+
+
+def duplicate_source(copies: int) -> Config:
+    return Config.model_validate(
+        {
+            "source": "netbox",
+            "systems": {
+                "netbox": {"type": "test-duplicate-ids", "options": {"copies": copies}},
+                "icinga": {"type": "demo-icinga"},
+            },
+            "rules": [{"id": "icinga-host", "require": {"system": "icinga"}}],
+        }
+    )
+
+
+def test_duplicate_source_ids_stop_the_run() -> None:
+    # two machines under one id would let one machine's agent cover for the other
+    with pytest.raises(RunError, match=r"^source 'netbox' returned duplicate ids: 5\. "):
+        run(duplicate_source(copies=1))
+
+
+def test_duplicate_source_ids_message_stays_short() -> None:
+    with pytest.raises(RunError, match=r"duplicate ids: 10, 11, 12, 13, 14 and 5 more\. "):
+        run(duplicate_source(copies=10))
+
+
+def test_demo_source_ids_are_namespaced_by_kind() -> None:
+    netbox = demo_config().systems["netbox"]
+    records = REGISTRY[netbox.type]("netbox", netbox.options).fetch()
+    assert all(re.fullmatch(r"vm:\d+", r.native_id) for r in records)
 
 
 def test_cli_demo_exits_1_when_gaps_exist() -> None:

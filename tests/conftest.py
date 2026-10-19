@@ -23,11 +23,25 @@ class Empty(Adapter):
         return []
 
 
+class DuplicateIds(Adapter):
+    """A source that gives two machines the same id, like NetBox VM 5 and device 5 without a
+    kind prefix. Option `copies` makes more of them."""
+
+    def fetch(self) -> list[Record]:
+        copies = int(self.options.get("copies", 1))
+        return [
+            Record(system=self.name, native_id=str(n), name=f"{host}-{n}.example.net")
+            for n in range(5, 5 + copies)
+            for host in ("web", "db")
+        ]
+
+
 @pytest.fixture(autouse=True)
 def test_adapters(monkeypatch: pytest.MonkeyPatch) -> None:
     """Make the misbehaving adapters available to every test; the registry is restored after."""
     monkeypatch.setitem(REGISTRY, "test-broken", Broken)
     monkeypatch.setitem(REGISTRY, "test-empty", Empty)
+    monkeypatch.setitem(REGISTRY, "test-duplicate-ids", DuplicateIds)
 
 
 @pytest.fixture

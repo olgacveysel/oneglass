@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import dataclass, field
 
 from pydantic import BaseModel, PrivateAttr
@@ -66,6 +67,7 @@ def run(config: Config) -> Report:
         sources = adapters[config.source].fetch()
     except Exception as exc:
         raise RunError(f"source '{config.source}' could not be read: {describe(exc)}") from exc
+    _check_unique_ids(config.source, sources)
     matcher = Matcher(sources, config.aliases)
 
     results: dict[str, SystemResult] = {}
@@ -136,6 +138,22 @@ def why_empty(config: Config, report: Report) -> str | None:
     if not report.source_assets:
         return f"source '{config.source}' returned no machines"
     return "no machine matched the applies_to of any rule"
+
+
+def _check_unique_ids(system: str, sources: list[Record]) -> None:
+    """Two machines under one id would let one machine's records cover for the other."""
+    counts = Counter(source.native_id for source in sources)
+    duplicates = sorted(native_id for native_id, n in counts.items() if n > 1)
+    if not duplicates:
+        return
+    shown = ", ".join(duplicates[:5])
+    if len(duplicates) > 5:
+        shown += f" and {len(duplicates) - 5} more"
+    raise RunError(
+        f"source '{system}' returned duplicate ids: {shown}. Every machine needs its own id; "
+        "an adapter that reads several kinds of objects should prefix the kind, e.g. 'vm:5', "
+        "'device:5'"
+    )
 
 
 def _unavailable(system: str, exc: Exception, config: Config) -> Finding:
