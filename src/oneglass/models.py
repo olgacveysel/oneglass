@@ -35,11 +35,12 @@ class Status(StrEnum):
     UNHEALTHY = "unhealthy"  # the system knows it, but not in an acceptable state
     AMBIGUOUS = "ambiguous"  # a record might be this asset, but could be another one
     ORPHAN = "orphan"  # the system knows a thing that is not in the source of truth
+    UNAVAILABLE = "unavailable"  # the system could not be read, so its rules were skipped
 
 
 class Finding(BaseModel):
     rule_id: str
     status: Status
     system: str
-    asset: str  # name of the source asset (or of the orphan record)
+    asset: str  # name of the source asset (or of the orphan record); empty when unavailable
     detail: str = ""

@@ -1,0 +1,88 @@
+"""CLI behaviour: exit codes (0 = no gaps, 1 = gaps, 2 = the run could not complete) and errors."""
+
+import json
+from collections.abc import Callable
+from pathlib import Path
+
+import pytest
+from typer.testing import CliRunner, Result
+
+from oneglass import cli
+from oneglass.cli import app
+from oneglass.config import Config
+from oneglass.engine import Report
+
+WriteConfig = Callable[[str], Path]
+
+BROKEN_TARGET = """
+source: netbox
+systems:
+  netbox: {type: demo-source}
+  wazuh: {type: test-broken}
+  icinga: {type: demo-icinga}
+rules:
+  - {id: wazuh-agent, applies_to: {role: prod}, require: {system: wazuh}}
+  - {id: icinga-host, applies_to: {role: prod}, require: {system: icinga}}
+"""
+
+BROKEN_SOURCE = """
+source: netbox
+systems:
+  netbox: {type: test-broken}
+  icinga: {type: demo-icinga}
+rules:
+  - {id: icinga-host, require: {system: icinga}}
+"""
+
+SOURCE_ERROR = "error: source 'netbox' could not be read: ConnectionError: connection refused\n"
+
+
+def check(*args: str) -> Result:
+    return CliRunner().invoke(app, ["check", *args])
+
+
+def test_unreadable_target_exits_2_and_still_reports_the_rest(write_config: WriteConfig) -> None:
+    result = check("--config", str(write_config(BROKEN_TARGET)), "--format", "json")
+    assert result.exit_code == 2
+    report = json.loads(result.stdout)
+    assert report["complete"] is False
+    assert {f["status"] for f in report["findings"]} == {"unavailable", "ok", "missing"}
+    assert result.stderr == "error: could not read wazuh, so the results are incomplete\n"
+
+
+def test_unreadable_source_exits_2_with_one_line_and_no_traceback(
+    write_config: WriteConfig,
+) -> None:
+    result = check("--config", str(write_config(BROKEN_SOURCE)))
+    assert result.exit_code == 2
+    assert result.stdout == ""
+    assert result.stderr == SOURCE_ERROR
+
+
+def test_debug_shows_the_traceback(write_config: WriteConfig) -> None:
+    result = check("--config", str(write_config(BROKEN_SOURCE)), "--debug")
+    assert result.exit_code == 2
+    assert "Traceback" in result.stderr
+    assert result.stderr.endswith(SOURCE_ERROR)
+
+
+def test_debug_shows_tracebacks_of_unavailable_systems(write_config: WriteConfig) -> None:
+    result = check("--config", str(write_config(BROKEN_TARGET)), "--debug")
+    assert result.exit_code == 2
+    assert "Traceback" in result.stderr
+    assert "second line that must not be shown" in result.stderr  # the full error, on request
+
+
+def test_unexpected_error_exits_2_without_traceback(monkeypatch: pytest.MonkeyPatch) -> None:
+    def boom(config: Config) -> Report:
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(cli, "run", boom)
+    result = check("--demo")
+    assert result.exit_code == 2
+    assert result.stderr == "error: internal error: RuntimeError: boom\n"
+
+
+def test_tracebacks_never_show_local_variables() -> None:
+    # locals can hold tokens; do not depend on Typer's default
+    assert app.pretty_exceptions_show_locals is False

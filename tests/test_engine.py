@@ -7,7 +7,7 @@ from typer.testing import CliRunner
 from oneglass.adapters.demo import demo_config
 from oneglass.cli import app
 from oneglass.config import Config, ConfigError, load_config
-from oneglass.engine import run
+from oneglass.engine import RunError, run
 from oneglass.models import Status
 
 EXAMPLE = Path(__file__).parent.parent / "oneglass.example.yaml"
@@ -56,6 +56,53 @@ def test_rule_with_unknown_system_is_rejected() -> None:
 def test_unknown_adapter_type_is_a_clear_error() -> None:
     cfg = Config.model_validate({"source": "nb", "systems": {"nb": {"type": "nope"}}, "rules": []})
     with pytest.raises(ConfigError, match="unknown type 'nope'"):
+        run(cfg)
+
+
+def test_unavailable_system_is_one_finding_and_the_rest_still_runs() -> None:
+    cfg = Config.model_validate(
+        {
+            "source": "netbox",
+            "systems": {
+                "netbox": {"type": "demo-source"},
+                "wazuh": {"type": "test-broken"},
+                "icinga": {"type": "demo-icinga"},
+            },
+            "rules": [
+                {
+                    "id": "wazuh-agent",
+                    "applies_to": {"role": "prod"},
+                    "require": {"system": "wazuh"},
+                },
+                {
+                    "id": "icinga-host",
+                    "applies_to": {"role": "prod"},
+                    "require": {"system": "icinga"},
+                },
+            ],
+            "orphans": ["wazuh", "icinga"],
+        }
+    )
+    report = run(cfg)
+    assert not report.complete
+    # wazuh's rule and orphan check are skipped, not turned into "missing" for every machine
+    assert gaps(report) == {
+        ("unavailable", "", "unavailable"),
+        ("icinga-host", "vault-01.example.net", "missing"),
+        ("orphan", "staging-old.example.net", "orphan"),
+    }
+    [down] = [f for f in report.findings if f.status is Status.UNAVAILABLE]
+    assert down.system == "wazuh"
+    assert down.detail == (
+        "could not read wazuh: ConnectionError: connection refused; skipped rules: wazuh-agent"
+    )
+
+
+def test_source_failure_stops_the_run() -> None:
+    cfg = Config.model_validate(
+        {"source": "netbox", "systems": {"netbox": {"type": "test-broken"}}}
+    )
+    with pytest.raises(RunError, match="^source 'netbox' could not be read: ConnectionError: "):
         run(cfg)
 
 

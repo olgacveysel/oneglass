@@ -1,9 +1,11 @@
-"""Command line interface. Exit codes: 0 = no gaps, 1 = gaps found, 2 = config or runtime error."""
+"""Command line interface. Exit codes: 0 = no gaps, 1 = gaps found, 2 = the run could not complete
+(bad config, a system could not be read, or an unexpected error)."""
 
 from __future__ import annotations
 
+import traceback
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, NoReturn
 
 import typer
 from rich.console import Console
@@ -12,11 +14,13 @@ from rich.table import Table
 from . import __version__
 from .adapters.demo import demo_config
 from .config import ConfigError, load_config
-from .engine import run
+from .engine import Report, RunError, describe, run
 from .models import Finding, Status
 
 app = typer.Typer(
-    help="Oneglass: one view of what's covered, and what's missing.", no_args_is_help=True
+    help="Oneglass: one view of what's covered, and what's missing.",
+    no_args_is_help=True,
+    pretty_exceptions_show_locals=False,  # locals can hold tokens
 )
 
 STYLES = {
@@ -25,6 +29,7 @@ STYLES = {
     Status.UNHEALTHY: "yellow",
     Status.AMBIGUOUS: "magenta",
     Status.ORPHAN: "cyan",
+    Status.UNAVAILABLE: "bold red",
 }
 
 
@@ -42,34 +47,47 @@ def check(
     demo: Annotated[bool, typer.Option("--demo", help="Use built-in demo data.")] = False,
     fmt: Annotated[str, typer.Option("--format", "-f", help="table or json.")] = "table",
     show_all: Annotated[bool, typer.Option("--all", help="Also show checks that passed.")] = False,
+    debug: Annotated[bool, typer.Option("--debug", help="Show full tracebacks of errors.")] = False,
 ) -> None:
     """Compare every system against the source of truth and list what is missing."""
     if fmt not in ("table", "json"):
-        typer.echo("--format must be 'table' or 'json'", err=True)
-        raise typer.Exit(code=2)
+        _fail("--format must be 'table' or 'json'")
+    if config is None and not demo:
+        _fail("give --config FILE, or try --demo")
     try:
-        if demo:
-            cfg = demo_config()
-        elif config is not None:
-            cfg = load_config(config)
-        else:
-            typer.echo("Give --config FILE, or try --demo", err=True)
-            raise typer.Exit(code=2)
+        cfg = load_config(config) if config is not None else demo_config()
         report = run(cfg)
-    except ConfigError as exc:
-        typer.echo(str(exc), err=True)
-        raise typer.Exit(code=2) from exc
+    except (ConfigError, RunError) as exc:
+        _fail(str(exc), exc if debug else None)
+    except Exception as exc:
+        _fail(f"internal error: {describe(exc)}", exc if debug else None)
 
+    _print_report(report, fmt, show_all)
+    if debug:
+        for error in report.exceptions.values():
+            traceback.print_exception(error)
+    if not report.complete:
+        _fail(f"could not read {', '.join(report.exceptions)}, so the results are incomplete")
+    raise typer.Exit(code=1 if report.gaps else 0)
+
+
+def _fail(message: str, exc: BaseException | None = None) -> NoReturn:
+    """Exit 2: the run could not complete. Given an exception (--debug), print its traceback."""
+    if exc is not None:
+        traceback.print_exception(exc)
+    typer.echo(f"error: {message}", err=True)
+    raise typer.Exit(code=2)
+
+
+def _print_report(report: Report, fmt: str, show_all: bool) -> None:
     if fmt == "json":
         typer.echo(report.model_dump_json(indent=2))
-    else:
-        _print_table(report.findings, show_all)
-        console = Console()
-        console.print(
-            f"\n{report.assets_checked} assets checked, {report.checks} checks, "
-            f"{len(report.gaps)} gaps."
-        )
-    raise typer.Exit(code=1 if report.gaps else 0)
+        return
+    _print_table(report.findings, show_all)
+    Console().print(
+        f"\n{report.assets_checked} assets checked, {report.checks} checks, "
+        f"{len(report.gaps)} gaps."
+    )
 
 
 def _print_table(findings: list[Finding], show_all: bool) -> None:

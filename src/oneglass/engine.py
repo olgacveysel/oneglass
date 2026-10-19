@@ -4,13 +4,17 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from pydantic import BaseModel
+from pydantic import BaseModel, PrivateAttr
 
 from .adapters import REGISTRY, Adapter
 from .config import Config, ConfigError
 from .matching import Matcher
 from .models import Finding, Record, Status
 from .rules import applies, evaluate_rule
+
+
+class RunError(Exception):
+    """The run could not complete, for example because the source of truth could not be read."""
 
 
 @dataclass
@@ -25,11 +29,24 @@ class SystemResult:
 class Report(BaseModel):
     assets_checked: int
     checks: int
+    complete: bool = True  # False when a system could not be read
     findings: list[Finding]
+    # Why each unavailable system failed, for --debug. Never serialized.
+    _exceptions: dict[str, Exception] = PrivateAttr(default_factory=dict)
 
     @property
     def gaps(self) -> list[Finding]:
         return [f for f in self.findings if f.status is not Status.OK]
+
+    @property
+    def exceptions(self) -> dict[str, Exception]:
+        return self._exceptions
+
+
+def describe(exc: BaseException) -> str:
+    """One line for humans: the error type and the first line of its message."""
+    lines = str(exc).strip().splitlines()
+    return f"{type(exc).__name__}: {lines[0]}" if lines else type(exc).__name__
 
 
 def build_adapters(config: Config) -> dict[str, Adapter]:
@@ -44,15 +61,24 @@ def build_adapters(config: Config) -> dict[str, Adapter]:
 
 def run(config: Config) -> Report:
     adapters = build_adapters(config)
-    sources = adapters[config.source].fetch()
+    try:
+        sources = adapters[config.source].fetch()
+    except Exception as exc:
+        raise RunError(f"source '{config.source}' could not be read: {describe(exc)}") from exc
     matcher = Matcher(sources, config.aliases)
 
     results: dict[str, SystemResult] = {}
+    failed: dict[str, Exception] = {}
     for name, adapter in adapters.items():
         if name == config.source:
             continue
+        try:
+            records = adapter.fetch()
+        except Exception as exc:  # any failure: report the system as unavailable and go on
+            failed[name] = exc
+            continue
         result = SystemResult()
-        for record in adapter.fetch():
+        for record in records:
             match = matcher.match(record)
             if match.source_id:
                 result.by_source.setdefault(match.source_id, []).append(record)
@@ -63,10 +89,12 @@ def run(config: Config) -> Report:
                 result.orphans.append(record)
         results[name] = result
 
-    findings: list[Finding] = []
+    findings = [_unavailable(name, exc, config) for name, exc in failed.items()]
     checked: set[str] = set()
     checks = 0
     for rule in config.rules:
+        if rule.require.system in failed:
+            continue  # skipped, not missing: the unavailable finding already says why
         for asset in sources:
             if not applies(rule, asset):
                 continue
@@ -75,6 +103,8 @@ def run(config: Config) -> Report:
             findings.append(evaluate_rule(rule, asset, results[rule.require.system]))
 
     for system in config.orphans:
+        if system in failed:
+            continue
         for record in results[system].orphans:
             findings.append(
                 Finding(
@@ -85,4 +115,18 @@ def run(config: Config) -> Report:
                     detail=f"{system} knows '{record.name}' but the source of truth does not",
                 )
             )
-    return Report(assets_checked=len(checked), checks=checks, findings=findings)
+    report = Report(
+        assets_checked=len(checked), checks=checks, complete=not failed, findings=findings
+    )
+    report._exceptions.update(failed)
+    return report
+
+
+def _unavailable(system: str, exc: Exception, config: Config) -> Finding:
+    detail = f"could not read {system}: {describe(exc)}"
+    skipped = [rule.id for rule in config.rules if rule.require.system == system]
+    if skipped:
+        detail += f"; skipped rules: {', '.join(skipped)}"
+    return Finding(
+        rule_id="unavailable", status=Status.UNAVAILABLE, system=system, asset="", detail=detail
+    )
