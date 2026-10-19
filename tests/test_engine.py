@@ -189,6 +189,23 @@ def test_ignore_ips_from_the_config_reaches_matching() -> None:
     }
 
 
+def test_conflicting_evidence_is_reported_as_ambiguous() -> None:
+    source = [
+        {"native_id": "vm:1", "name": "web-01.example.net", "ips": ["10.0.0.5"]},
+        {"native_id": "vm:2", "name": "db-01.example.net", "ips": ["10.0.0.6"]},
+    ]
+    target = [{"native_id": "1", "name": "web-01.example.net", "ips": ["10.0.0.6"]}]
+    report = run(records_config(source, target))
+    assert {(f.asset, f.status) for f in report.findings} == {
+        ("web-01.example.net", Status.AMBIGUOUS),
+        ("db-01.example.net", Status.AMBIGUOUS),
+    }
+    assert report.findings[0].detail == (
+        "wazuh record 'web-01.example.net': conflicting evidence: name says web-01.example.net, "
+        "ip says db-01.example.net; fix the data in one of the systems"
+    )
+
+
 def test_cli_demo_exits_1_when_gaps_exist() -> None:
     result = CliRunner().invoke(app, ["check", "--demo"])
     assert result.exit_code == 1

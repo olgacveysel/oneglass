@@ -1,12 +1,13 @@
 """Identity matching: decide which record in system B is the same machine as an asset in the source.
 
 Strongest evidence first: uuid, mac, fqdn, ip, short hostname. The first level that produces any
-candidate decides. Exactly one candidate means a match. Several candidates means AMBIGUOUS: we never
-guess, because a wrong guess hides a real gap.
+candidate decides. Several candidates means AMBIGUOUS: we never guess, because a wrong guess hides
+a real gap. One candidate is a match only if nothing else on the record contradicts it; a
+contradiction is AMBIGUOUS too ("conflicting evidence").
 
-Known limits (see docs/ROADMAP.md): a strong key that disagrees with a weaker one is not flagged
-yet, and shared IPs (VIPs, NAT) can cause ambiguity. Use `aliases` in the config to resolve odd
-names.
+Values that cannot tell machines apart (loopback IPs, placeholder UUIDs, an IP that several source
+machines share) are ignored, and an IP the source does not know is no evidence either way. Use
+`aliases` in the config to resolve odd names. Known limits: docs/ROADMAP.md.
 """
 
 from __future__ import annotations
@@ -100,6 +101,10 @@ class Match:
     source_id: str | None  # set when exactly one source asset matched
     reason: str = ""  # which kind of evidence decided it
     candidates: list[str] = field(default_factory=list)  # set when ambiguous
+    conflict: str = ""  # set when ambiguous because evidence on the record disagrees
+
+
+LABELS = {"uuid": "uuid", "mac": "mac", "fqdn": "name", "ip": "ip", "short": "short name"}
 
 
 class Matcher:
@@ -112,26 +117,76 @@ class Matcher:
         # aliases: {"PRODAPI007": "prod-api-07.example.net"} (odd name -> the name the source uses)
         self.aliases = {norm_host(k): norm_host(v) for k, v in (aliases or {}).items()}
         self.ignored = (*IGNORED_NETWORKS, *ignore_ips)
+        self._names = {source.native_id: source.name for source in sources}
+        self._identities = {s.native_id: identity(s, self.aliases, self.ignored) for s in sources}
         self._index: dict[str, dict[str, set[str]]] = {kind: {} for kind in KIND_ORDER}
-        for source in sources:
-            for kind, values in identity(source, self.aliases, self.ignored).items():
+        for source_id, ident in self._identities.items():
+            for kind, values in ident.items():
                 for value in values:
-                    self._index[kind].setdefault(value, set()).add(source.native_id)
+                    self._index[kind].setdefault(value, set()).add(source_id)
         # An IP, MAC or UUID on several source machines (a VIP, a cloned VM) cannot tell them
-        # apart: forget it, so it never makes a step ambiguous.
+        # apart: forget it, so it never makes a step ambiguous or a match look contradicted.
+        self._shared: dict[str, set[str]] = {}
         for kind in HARD_KINDS:
-            shared = [value for value, ids in self._index[kind].items() if len(ids) > 1]
-            for value in shared:
+            self._shared[kind] = {v for v, ids in self._index[kind].items() if len(ids) > 1}
+            for value in self._shared[kind]:
                 del self._index[kind][value]
+            for ident in self._identities.values():
+                ident[kind] -= self._shared[kind]
 
     def match(self, record: Record) -> Match:
         ident = identity(record, self.aliases, self.ignored)
+        for kind in HARD_KINDS:
+            ident[kind] -= self._shared[kind]
+        found = {kind: self._lookup(kind, ident[kind]) for kind in KIND_ORDER}
+        if ident["fqdn"]:
+            # a short name never links two machines whose full names say they are different
+            found["short"] = {c for c in found["short"] if self._same_or_no_fqdn(c, ident)}
         for kind in KIND_ORDER:
-            found: set[str] = set()
-            for value in ident[kind]:
-                found |= self._index[kind].get(value, set())
-            if len(found) == 1:
-                return Match(record, next(iter(found)), reason=kind)
-            if len(found) > 1:
-                return Match(record, None, reason=kind, candidates=sorted(found))
+            if len(found[kind]) > 1:
+                return Match(record, None, reason=kind, candidates=sorted(found[kind]))
+            if found[kind]:
+                [chosen] = found[kind]
+                return self._unless_contradicted(record, chosen, kind, ident, found)
         return Match(record, None)
+
+    def _lookup(self, kind: str, values: set[str]) -> set[str]:
+        found: set[str] = set()
+        for value in values:
+            found |= self._index[kind].get(value, set())
+        return found
+
+    def _same_or_no_fqdn(self, source_id: str, ident: dict[str, set[str]]) -> bool:
+        theirs = self._identities[source_id]["fqdn"]
+        return not theirs or bool(theirs & ident["fqdn"])
+
+    def _unless_contradicted(
+        self,
+        record: Record,
+        chosen: str,
+        decided_by: str,
+        ident: dict[str, set[str]],
+        found: dict[str, set[str]],
+    ) -> Match:
+        """One candidate is a match only if nothing else on the record says otherwise: another
+        identifier that points to a different source machine, or a UUID or MAC that both sides
+        have but do not share. An IP the source does not know is no evidence (NAT, DHCP)."""
+        evidence = [f"{LABELS[decided_by]} says {self._names[chosen]}"]
+        others: set[str] = set()
+        for kind in KIND_ORDER:
+            # the deciding kind agrees by definition; a full name speaks for the short name too
+            if kind == decided_by or (kind == "short" and found["fqdn"]):
+                continue
+            if found[kind] and chosen not in found[kind]:
+                others |= found[kind]
+                names = " or ".join(sorted(self._names[o] for o in found[kind]))
+                evidence.append(f"{LABELS[kind]} says {names}")
+            elif kind in ("uuid", "mac") and ident[kind] and not found[kind]:
+                if self._identities[chosen][kind]:  # both sides have one, and they differ
+                    evidence.append(f"{LABELS[kind]} differs")
+        if len(evidence) == 1:
+            return Match(record, chosen, reason=decided_by)
+        conflict = "conflicting evidence: " + ", ".join(evidence)
+        return Match(
+            record, None, reason=decided_by, candidates=sorted({chosen, *others}), conflict=conflict
+        )

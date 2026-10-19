@@ -20,15 +20,75 @@ def test_short_name_matches_fqdn_case_insensitively() -> None:
     assert match.reason == "short"
 
 
-def test_uuid_beats_everything_else() -> None:
+def test_uuid_and_name_that_disagree_are_ambiguous() -> None:
     sources = [
         rec("nb", "1", "alpha.example.net", uuids=["U-1"]),
         rec("nb", "2", "beta.example.net"),
     ]
-    # the record's name says beta, but its UUID says alpha: the stronger evidence wins
+    # the record's UUID says alpha but its name says beta: one of them is wrong, so never guess
     match = Matcher(sources).match(rec("x", "a", "beta.example.net", uuids=["u-1"]))
-    assert match.source_id == "1"
-    assert match.reason == "uuid"
+    assert match.source_id is None
+    assert match.candidates == ["1", "2"]
+    assert match.conflict == (
+        "conflicting evidence: uuid says alpha.example.net, name says beta.example.net"
+    )
+
+
+def test_uuid_decides_when_nothing_disagrees() -> None:
+    sources = [
+        rec("nb", "1", "alpha.example.net", uuids=["U-1"]),
+        rec("nb", "2", "beta.example.net"),
+    ]
+    match = Matcher(sources).match(rec("x", "a", "renamed-vm", uuids=["u-1"]))
+    assert (match.source_id, match.reason, match.conflict) == ("1", "uuid", "")
+
+
+def test_uuids_on_both_sides_that_differ_are_a_conflict() -> None:
+    sources = [rec("nb", "1", "web-01.example.net", uuids=["U-1"])]
+    match = Matcher(sources).match(rec("x", "a", "web-01.example.net", uuids=["U-2"]))
+    assert match.source_id is None
+    assert match.candidates == ["1"]
+    assert match.conflict == "conflicting evidence: name says web-01.example.net, uuid differs"
+
+
+def test_macs_on_both_sides_that_differ_are_a_conflict() -> None:
+    sources = [rec("nb", "1", "web-01.example.net", macs=["52:54:00:00:00:01"])]
+    match = Matcher(sources).match(rec("x", "a", "WEB-01", macs=["52:54:00:00:00:99"]))
+    assert match.source_id is None
+    assert match.conflict == "conflicting evidence: short name says web-01.example.net, mac differs"
+
+
+def test_an_ip_of_another_source_machine_is_a_conflict() -> None:
+    sources = [
+        rec("nb", "1", "web-01.example.net", ips=["10.0.0.5"]),
+        rec("nb", "2", "db-01.example.net", ips=["10.0.0.6"]),
+    ]
+    match = Matcher(sources).match(rec("icinga", "a", "web-01.example.net", ips=["10.0.0.6"]))
+    assert match.source_id is None
+    assert match.candidates == ["1", "2"]
+    assert match.conflict == (
+        "conflicting evidence: name says web-01.example.net, ip says db-01.example.net"
+    )
+
+
+def test_an_ip_the_source_does_not_know_is_no_evidence() -> None:
+    # Wazuh often sees an agent's NAT address; DHCP and extra interfaces do the same
+    sources = [rec("nb", "1", "web-01.example.net", ips=["10.0.0.5"])]
+    match = Matcher(sources).match(rec("wazuh", "a", "WEB-01", ips=["203.0.113.7"]))
+    assert (match.source_id, match.reason) == ("1", "short")
+
+
+def test_a_short_name_never_links_machines_whose_full_names_differ() -> None:
+    # web-01.dev is not in the source; it must not count as coverage for web-01.prod
+    sources = [rec("nb", "p", "web-01.prod.example.net")]
+    match = Matcher(sources).match(rec("wazuh", "a", "web-01.dev.example.net"))
+    assert match.source_id is None
+    assert match.candidates == []
+
+
+def test_a_short_name_still_matches_a_source_without_domain() -> None:
+    sources = [rec("nb", "1", "web-01")]
+    assert Matcher(sources).match(rec("x", "a", "web-01.example.net")).source_id == "1"
 
 
 def test_ip_matches_when_names_differ() -> None:

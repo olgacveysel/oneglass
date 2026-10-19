@@ -9,7 +9,7 @@ from pydantic import BaseModel, PrivateAttr
 
 from .adapters import REGISTRY, Adapter
 from .config import Config, ConfigError
-from .matching import Matcher
+from .matching import Match, Matcher
 from .models import Finding, Record, Severity, Status
 from .rules import applies, evaluate_rule
 
@@ -23,7 +23,7 @@ class SystemResult:
     """What one system knows, grouped by which source asset each record belongs to."""
 
     by_source: dict[str, list[Record]] = field(default_factory=dict)
-    ambiguous_for: dict[str, list[Record]] = field(default_factory=dict)
+    ambiguous_for: dict[str, list[Match]] = field(default_factory=dict)  # by candidate
     orphans: list[Record] = field(default_factory=list)
 
 
@@ -95,7 +95,7 @@ def run(config: Config) -> Report:
                 result.by_source.setdefault(match.source_id, []).append(record)
             elif match.candidates:
                 for candidate in match.candidates:
-                    result.ambiguous_for.setdefault(candidate, []).append(record)
+                    result.ambiguous_for.setdefault(candidate, []).append(match)
             else:
                 result.orphans.append(record)
         results[name] = result
