@@ -196,5 +196,7 @@ rules:
     report = run(load_config(write_config(text)))
     assert {(f.rule_id, f.asset) for f in report.gaps} == {
         ("a", "vault-01.example.net"),
+        ("a", "db-01.example.net"),
+        ("b", "db-01.example.net"),
         ("b", "vault-01.example.net"),
     }

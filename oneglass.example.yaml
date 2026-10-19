@@ -16,6 +16,11 @@ systems:
 aliases: {}
 #  PRODAPI007: prod-api-07.example.net
 
+# Optional: how records are matched to source machines
+# matching:
+#   short_names: auto            # auto: use short hostnames when nothing contradicts them; off: never
+#   ignore_ips: [10.99.0.0/16]   # addresses that tell machines apart for nothing (NAT pools, VIPs)
+
 rules:
   - id: wazuh-agent-active
     description: Every production machine has an active Wazuh agent

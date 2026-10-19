@@ -25,6 +25,14 @@ Plugin entry points so third parties can ship adapters. Contributor guide. Optio
 host-audit tool (for example Nöbet) as just another system.
 
 ## Known limits to address
-- A strong key that disagrees with a weaker one (uuid says A, name says B) is not flagged yet.
-- Shared IPs (VIPs, NAT) can cause ambiguity.
+- One machine under two domains (`web-01.example.local` in Icinga, `web-01.example.net` in
+  NetBox) does not match by short name, because the full names disagree. Until there is a way to
+  map a whole domain, each such host needs an alias.
+- An IP the source does not know is no evidence either way. A record seen only through a NAT
+  address therefore matches by name or not at all.
+- Docker's default bridge (172.17.0.0/16) is always ignored. A network that really uses it loses
+  IP evidence there (names still match); `matching.ignore_ips` can add networks, not remove one.
+- Differing UUIDs are now a conflict. Some tools report SMBIOS UUIDs with the first three groups
+  byte-swapped (seen with VMware); hypervisor adapters must normalize byte order. Verify per
+  system before relying on UUIDs.
 - No history: each run is a fresh snapshot.

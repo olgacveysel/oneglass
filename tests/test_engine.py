@@ -26,6 +26,7 @@ def test_demo_finds_exactly_the_planted_gaps() -> None:
         ("wazuh-agent-active", "app-02.example.net", "missing"),
         ("wazuh-agent-active", "db-02.example.net", "unhealthy"),
         ("icinga-host-exists", "vault-01.example.net", "missing"),
+        ("icinga-host-exists", "db-01.example.net", "ambiguous"),
         ("itop-ci-exists", "db-02.example.net", "missing"),
         ("orphan", "old-build-box", "orphan"),
         ("orphan", "staging-old.example.net", "orphan"),
@@ -39,7 +40,7 @@ def test_demo_counts() -> None:
     assert report.assets_checked == 7
     assert report.checks == 21
     ok = [f for f in report.findings if f.status is Status.OK]
-    assert len(ok) == 17
+    assert len(ok) == 16
 
 
 def test_orphans_are_warnings_and_other_gaps_are_errors() -> None:
@@ -48,10 +49,11 @@ def test_orphans_are_warnings_and_other_gaps_are_errors() -> None:
         (Status.OK, None),
         (Status.MISSING, Severity.ERROR),
         (Status.UNHEALTHY, Severity.ERROR),
+        (Status.AMBIGUOUS, Severity.ERROR),
         (Status.ORPHAN, Severity.WARNING),
     }
-    assert len(report.failing(Severity.ERROR)) == 4
-    assert len(report.failing(Severity.WARNING)) == 6
+    assert len(report.failing(Severity.ERROR)) == 5
+    assert len(report.failing(Severity.WARNING)) == 7
 
 
 def test_example_yaml_behaves_like_demo() -> None:
@@ -105,6 +107,7 @@ def test_unavailable_system_is_one_finding_and_the_rest_still_runs() -> None:
     assert gaps(report) == {
         ("unavailable", "", "unavailable"),
         ("icinga-host", "vault-01.example.net", "missing"),
+        ("icinga-host", "db-01.example.net", "ambiguous"),
         ("orphan", "staging-old.example.net", "orphan"),
     }
     [down] = [f for f in report.findings if f.status is Status.UNAVAILABLE]
@@ -273,7 +276,7 @@ def test_a_stray_duplicate_is_reported_even_when_every_machine_is_covered() -> N
 def test_cli_demo_exits_1_when_gaps_exist() -> None:
     result = CliRunner().invoke(app, ["check", "--demo"])
     assert result.exit_code == 1
-    assert "6 gaps" in result.output
+    assert "7 gaps" in result.output
 
 
 def test_cli_json_is_valid() -> None:

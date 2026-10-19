@@ -39,7 +39,8 @@ for scripts.
 
 1. **Adapters** read one system each and return normalized records.
 2. **Matching** decides which record is the same machine as a source asset (UUID, MAC, FQDN, IP,
-   then short hostname; ambiguous matches are reported, never guessed).
+   then short hostname). When a record could be several machines, or its evidence contradicts
+   itself (the name says one machine, the IP another), it is reported as ambiguous, never guessed.
 3. **Rules** say what must be true, e.g. "every production machine has an active Wazuh agent".
 4. **Findings** list what is missing, unhealthy, ambiguous or orphaned.
 

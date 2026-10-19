@@ -66,7 +66,12 @@ def test_unreadable_target_exits_2_and_still_reports_the_rest(write_config: Writ
     assert result.exit_code == 2
     report = json.loads(result.stdout)
     assert report["complete"] is False
-    assert {f["status"] for f in report["findings"]} == {"unavailable", "ok", "missing"}
+    assert {f["status"] for f in report["findings"]} == {
+        "unavailable",
+        "ok",
+        "missing",
+        "ambiguous",
+    }
     assert result.stderr == "error: could not read wazuh, so the results are incomplete\n"
 
 
@@ -149,7 +154,7 @@ def test_orphans_alone_do_not_fail_the_run(write_config: WriteConfig) -> None:
     # orphans are usually test hosts; failing cron on them trains people to ignore the tool
     result = check("--config", str(write_config(ONLY_ORPHANS)))
     assert result.exit_code == 0
-    assert "1 gaps: 0 errors, 1 warnings." in result.stdout
+    assert "2 gaps: 0 errors, 2 warnings." in result.stdout
 
 
 def test_fail_on_warning_makes_orphans_fail_the_run(write_config: WriteConfig) -> None:

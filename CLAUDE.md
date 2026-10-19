@@ -62,8 +62,12 @@ docs/ROADMAP.md  milestones
   `active`, `disconnected`, `never_connected`, `pending`). `attributes` carries extra facts the
   rules can filter on (role, environment, status).
 - **Matcher**: strongest evidence first: uuid, mac, fqdn, ip, short hostname. The first level with any
-  candidate decides: one candidate is a match, several is ambiguous. Config `aliases` map odd names to
-  the name the source uses.
+  candidate decides: several candidates is ambiguous; one is a match only if nothing on the record
+  contradicts it (another identifier pointing elsewhere, or a UUID/MAC both sides have but do not
+  share), otherwise it is ambiguous with "conflicting evidence". Values that cannot tell machines
+  apart (loopback, placeholders, anything several source machines share) are ignored. Config
+  `aliases` map odd names to the name the source uses; `matching` sets `short_names` and
+  `ignore_ips`.
 - **Rule**: for every source asset where `applies_to` matches, the system in `require.system` must
   have a record whose state is in `require.state` (default `["present"]`).
 - **Finding**: `ok`, `missing`, `unhealthy`, `ambiguous`, or `orphan` (a system knows something the
