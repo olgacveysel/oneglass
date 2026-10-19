@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from .models import Finding, Record, Status
 
@@ -25,6 +25,8 @@ def _as_str_list(value: Any) -> Any:
 
 
 class Requirement(BaseModel):
+    model_config = ConfigDict(extra="forbid")  # a typo must be an error, not silently ignored
+
     system: str
     state: list[str] = Field(default_factory=lambda: ["present"])
 
@@ -35,6 +37,8 @@ class Requirement(BaseModel):
 
 
 class Rule(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     id: str
     description: str = ""
     # {"role": ["prod"], "status": ["active"]}: all keys must match an attribute of the source asset

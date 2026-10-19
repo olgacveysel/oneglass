@@ -1,14 +1,16 @@
 import json
+import re
 from pathlib import Path
 
 import pytest
 from typer.testing import CliRunner
 
+from oneglass.adapters import REGISTRY
 from oneglass.adapters.demo import demo_config
 from oneglass.cli import app
 from oneglass.config import Config, ConfigError, load_config
-from oneglass.engine import run
-from oneglass.models import Status
+from oneglass.engine import RunError, run
+from oneglass.models import Severity, Status
 
 EXAMPLE = Path(__file__).parent.parent / "oneglass.example.yaml"
 
@@ -32,10 +34,23 @@ def test_demo_finds_exactly_the_planted_gaps() -> None:
 def test_demo_counts() -> None:
     report = run(demo_config())
     # 7 production machines x 3 rules; test-01 is not production so no rule applies to it
+    assert report.source_assets == 8
     assert report.assets_checked == 7
     assert report.checks == 21
     ok = [f for f in report.findings if f.status is Status.OK]
     assert len(ok) == 17
+
+
+def test_orphans_are_warnings_and_other_gaps_are_errors() -> None:
+    report = run(demo_config())
+    assert {(f.status, f.severity) for f in report.findings} == {
+        (Status.OK, None),
+        (Status.MISSING, Severity.ERROR),
+        (Status.UNHEALTHY, Severity.ERROR),
+        (Status.ORPHAN, Severity.WARNING),
+    }
+    assert len(report.failing(Severity.ERROR)) == 4
+    assert len(report.failing(Severity.WARNING)) == 6
 
 
 def test_example_yaml_behaves_like_demo() -> None:
@@ -57,6 +72,84 @@ def test_unknown_adapter_type_is_a_clear_error() -> None:
     cfg = Config.model_validate({"source": "nb", "systems": {"nb": {"type": "nope"}}, "rules": []})
     with pytest.raises(ConfigError, match="unknown type 'nope'"):
         run(cfg)
+
+
+def test_unavailable_system_is_one_finding_and_the_rest_still_runs() -> None:
+    cfg = Config.model_validate(
+        {
+            "source": "netbox",
+            "systems": {
+                "netbox": {"type": "demo-source"},
+                "wazuh": {"type": "test-broken"},
+                "icinga": {"type": "demo-icinga"},
+            },
+            "rules": [
+                {
+                    "id": "wazuh-agent",
+                    "applies_to": {"role": "prod"},
+                    "require": {"system": "wazuh"},
+                },
+                {
+                    "id": "icinga-host",
+                    "applies_to": {"role": "prod"},
+                    "require": {"system": "icinga"},
+                },
+            ],
+            "orphans": ["wazuh", "icinga"],
+        }
+    )
+    report = run(cfg)
+    assert not report.complete
+    # wazuh's rule and orphan check are skipped, not turned into "missing" for every machine
+    assert gaps(report) == {
+        ("unavailable", "", "unavailable"),
+        ("icinga-host", "vault-01.example.net", "missing"),
+        ("orphan", "staging-old.example.net", "orphan"),
+    }
+    [down] = [f for f in report.findings if f.status is Status.UNAVAILABLE]
+    assert down.system == "wazuh"
+    assert down.severity is Severity.ERROR
+    assert down.detail == (
+        "could not read wazuh: ConnectionError: connection refused; skipped rules: wazuh-agent"
+    )
+
+
+def test_source_failure_stops_the_run() -> None:
+    cfg = Config.model_validate(
+        {"source": "netbox", "systems": {"netbox": {"type": "test-broken"}}}
+    )
+    with pytest.raises(RunError, match="^source 'netbox' could not be read: ConnectionError: "):
+        run(cfg)
+
+
+def duplicate_source(copies: int) -> Config:
+    return Config.model_validate(
+        {
+            "source": "netbox",
+            "systems": {
+                "netbox": {"type": "test-duplicate-ids", "options": {"copies": copies}},
+                "icinga": {"type": "demo-icinga"},
+            },
+            "rules": [{"id": "icinga-host", "require": {"system": "icinga"}}],
+        }
+    )
+
+
+def test_duplicate_source_ids_stop_the_run() -> None:
+    # two machines under one id would let one machine's agent cover for the other
+    with pytest.raises(RunError, match=r"^source 'netbox' returned duplicate ids: 5\. "):
+        run(duplicate_source(copies=1))
+
+
+def test_duplicate_source_ids_message_stays_short() -> None:
+    with pytest.raises(RunError, match=r"duplicate ids: 10, 11, 12, 13, 14 and 5 more\. "):
+        run(duplicate_source(copies=10))
+
+
+def test_demo_source_ids_are_namespaced_by_kind() -> None:
+    netbox = demo_config().systems["netbox"]
+    records = REGISTRY[netbox.type]("netbox", netbox.options).fetch()
+    assert all(re.fullmatch(r"vm:\d+", r.native_id) for r in records)
 
 
 def test_cli_demo_exits_1_when_gaps_exist() -> None:

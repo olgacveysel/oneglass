@@ -32,5 +32,6 @@ rules:
     applies_to: {role: prod}
     require: {system: itop}
 
-# Also report things these systems know that the source of truth does not
+# Also report things these systems know that the source of truth does not. These are warnings:
+# they fail the run only with --fail-on warning.
 orphans: [wazuh, icinga, itop]

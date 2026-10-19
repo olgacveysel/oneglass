@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from enum import StrEnum
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 AttrValue = str | int | bool | list[str]
 
@@ -17,7 +17,7 @@ class Record(BaseModel):
     """One thing as one system sees it (a VM in NetBox, an agent in Wazuh, a host in Icinga2)."""
 
     system: str  # the name given to the system in the config, e.g. "wazuh"
-    native_id: str  # the id inside that system
+    native_id: str  # the id inside that system; unique per source, e.g. "vm:5" (kind:id)
     name: str
     hostnames: list[str] = Field(default_factory=list)
     ips: list[str] = Field(default_factory=list)
@@ -35,11 +35,24 @@ class Status(StrEnum):
     UNHEALTHY = "unhealthy"  # the system knows it, but not in an acceptable state
     AMBIGUOUS = "ambiguous"  # a record might be this asset, but could be another one
     ORPHAN = "orphan"  # the system knows a thing that is not in the source of truth
+    UNAVAILABLE = "unavailable"  # the system could not be read, so its rules were skipped
+
+
+class Severity(StrEnum):
+    ERROR = "error"  # a real gap: fails the run
+    WARNING = "warning"  # worth a look, e.g. an orphan: fails only with --fail-on warning
 
 
 class Finding(BaseModel):
     rule_id: str
     status: Status
+    severity: Severity | None = None  # None when ok; when not given, it follows from the status
     system: str
-    asset: str  # name of the source asset (or of the orphan record)
+    asset: str  # name of the source asset (or of the orphan record); empty when unavailable
     detail: str = ""
+
+    @model_validator(mode="after")
+    def _default_severity(self) -> Finding:
+        if self.severity is None and self.status is not Status.OK:
+            self.severity = Severity.WARNING if self.status is Status.ORPHAN else Severity.ERROR
+        return self

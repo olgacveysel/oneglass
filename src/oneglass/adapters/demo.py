@@ -31,7 +31,7 @@ class DemoSource(Adapter):
         return [
             Record(
                 system=self.name,
-                native_id=f"vm-{n}",
+                native_id=f"vm:{n}",
                 name=f"{host}.{DOMAIN}",
                 hostnames=[f"{host}.{DOMAIN}"],
                 ips=[f"192.0.2.{n}"],

@@ -28,8 +28,12 @@ oneglass check --demo
 ```
 
 The demo uses made-up machines with deliberate gaps. `oneglass check --config oneglass.example.yaml`
-does the same from a config file you can copy and edit. Exit code is `1` when gaps exist, so it
-works in cron and CI.
+does the same from a config file you can copy and edit.
+
+It works in cron and CI: exit code `0` means no gaps, `1` means gaps were found, and `2` means the
+run could not complete (a config error, a system that could not be read, or nothing to check).
+Orphans are warnings and only fail the run with `--fail-on warning`. `--format json` gives output
+for scripts.
 
 ## How it works
 

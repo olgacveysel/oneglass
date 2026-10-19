@@ -1,0 +1,168 @@
+"""Config loading and validation: mistakes must be errors, never a silent "all clear"."""
+
+from collections.abc import Callable
+from pathlib import Path
+
+import pytest
+
+from oneglass.config import ConfigError, load_config
+from oneglass.engine import run
+
+WriteConfig = Callable[[str], Path]
+
+BASE = """
+source: netbox
+systems:
+  netbox: {type: demo-source}
+  icinga: {type: demo-icinga}
+"""
+
+
+@pytest.mark.parametrize(
+    ("text", "key"),
+    [
+        (BASE + "rule:\n  - {id: r, require: {system: icinga}}\n", "rule"),
+        (BASE + "orphan: [icinga]\n", "orphan"),
+        ("source: netbox\nsystems:\n  netbox: {type: demo-source, option: {}}\n", "option"),
+        (
+            BASE + "rules:\n  - {id: r, apply_to: {role: prod}, require: {system: icinga}}\n",
+            "apply_to",
+        ),
+        (BASE + "rules:\n  - {id: r, require: {system: icinga, states: [present]}}\n", "states"),
+    ],
+    ids=["top level", "top level list", "system", "rule", "requirement"],
+)
+def test_unknown_keys_are_rejected(write_config: WriteConfig, text: str, key: str) -> None:
+    with pytest.raises(ConfigError, match=rf"\b{key}\b"):
+        load_config(write_config(text))
+
+
+def test_duplicate_rule_ids_are_rejected(write_config: WriteConfig) -> None:
+    text = (
+        BASE
+        + "rules:\n  - {id: r, require: {system: icinga}}\n  - {id: r, require: {system: icinga}}\n"
+    )
+    with pytest.raises(ConfigError, match="rule id 'r' is used more than once"):
+        load_config(write_config(text))
+
+
+@pytest.mark.parametrize("rule_id", ["orphan", "unavailable"])
+def test_rule_ids_used_by_the_engine_are_reserved(write_config: WriteConfig, rule_id: str) -> None:
+    text = BASE + f"rules:\n  - {{id: {rule_id}, require: {{system: icinga}}}}\n"
+    with pytest.raises(ConfigError, match=f"rule id '{rule_id}' is reserved"):
+        load_config(write_config(text))
+
+
+SECRET = "s3cr3t-do-not-print"
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        f"{{token: {SECRET}}}",
+        f"{{Password: {SECRET}}}",
+        f"{{api-key: {SECRET}}}",
+        f"{{client_secret: {SECRET}}}",
+        f"{{auth: {{access_token: {SECRET}}}}}",
+        f"{{headers: [{{private_key: {SECRET}}}]}}",
+    ],
+    ids=["token", "Password", "api-key", "client_secret", "nested", "in a list"],
+)
+def test_secrets_in_the_config_are_rejected(write_config: WriteConfig, options: str) -> None:
+    text = f"source: netbox\nsystems:\n  netbox: {{type: demo-source, options: {options}}}\n"
+    with pytest.raises(ConfigError) as info:
+        load_config(write_config(text))
+    message = str(info.value)
+    assert "looks like a secret" in message
+    assert "token_env" in message and "token_file" in message
+    assert SECRET not in message
+
+
+@pytest.mark.parametrize(
+    "options", ["{token_env: NETBOX_TOKEN}", "{token_file: /run/secrets/netbox}", "{tokens: 3}"]
+)
+def test_secret_references_are_fine(write_config: WriteConfig, options: str) -> None:
+    text = f"source: netbox\nsystems:\n  netbox: {{type: demo-source, options: {options}}}\n"
+    load_config(write_config(text))
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # wrong type for options
+        f"source: netbox\nsystems:\n  netbox: {{type: demo-source, options: {SECRET}}}\n",
+        # misspelt key next to a value
+        f"source: netbox\nsystems:\n  netbox: {{typ: {SECRET}}}\n",
+        # the whole file is a string
+        f"{SECRET}\n",
+    ],
+    ids=["wrong type", "unknown key", "not a mapping"],
+)
+def test_validation_errors_never_print_input_values(write_config: WriteConfig, text: str) -> None:
+    with pytest.raises(ConfigError) as info:
+        load_config(write_config(text))
+    assert SECRET not in str(info.value)
+
+
+def test_yaml_errors_give_the_position_but_not_the_line(write_config: WriteConfig) -> None:
+    # PyYAML's own message quotes the broken line, which could hold a pasted token
+    text = f'source: netbox\nsystems:\n  netbox: {{type: demo-source, options: {{x: "{SECRET}}}\n'
+    with pytest.raises(ConfigError, match=r"line \d+, column \d+") as info:
+        load_config(write_config(text))
+    assert SECRET not in str(info.value)
+
+
+def test_unknown_key_message_is_plain(write_config: WriteConfig) -> None:
+    with pytest.raises(ConfigError) as info:
+        load_config(write_config(BASE + "rule: []\n"))
+    assert "  rule: unknown key, check the spelling" in str(info.value)
+
+
+UMLAUT_CONFIG = (
+    BASE + "rules:\n  - {id: r, description: Prüfung für Icinga, require: {system: icinga}}\n"
+)
+
+
+def test_config_is_read_as_utf8(tmp_path: Path) -> None:
+    # Windows would otherwise decode with its locale code page (cp1252) and garble the text
+    path = tmp_path / "oneglass.yaml"
+    path.write_bytes(UMLAUT_CONFIG.encode("utf-8"))
+    assert load_config(path).rules[0].description == "Prüfung für Icinga"
+
+
+def test_utf8_with_byte_order_mark_is_fine(tmp_path: Path) -> None:
+    # Notepad and PowerShell's Out-File -Encoding utf8 write one
+    path = tmp_path / "oneglass.yaml"
+    path.write_bytes(UMLAUT_CONFIG.encode("utf-8-sig"))
+    assert load_config(path).rules[0].description == "Prüfung für Icinga"
+
+
+def test_a_file_that_is_not_utf8_is_a_clear_error(tmp_path: Path) -> None:
+    # Windows PowerShell 5.1 writes UTF-16 with `>`
+    path = tmp_path / "oneglass.yaml"
+    path.write_bytes(BASE.encode("utf-16"))
+    with pytest.raises(ConfigError, match="is not UTF-8 text; save it as UTF-8"):
+        load_config(path)
+
+
+def test_an_empty_file_is_a_clear_error(write_config: WriteConfig) -> None:
+    with pytest.raises(ConfigError, match="the file is empty"):
+        load_config(write_config(""))
+
+
+def test_two_systems_of_the_same_type_are_allowed(write_config: WriteConfig) -> None:
+    text = """
+source: netbox
+systems:
+  netbox: {type: demo-source}
+  icinga-a: {type: demo-icinga}
+  icinga-b: {type: demo-icinga}
+rules:
+  - {id: a, applies_to: {role: prod}, require: {system: icinga-a}}
+  - {id: b, applies_to: {role: prod}, require: {system: icinga-b}}
+"""
+    report = run(load_config(write_config(text)))
+    assert {(f.rule_id, f.asset) for f in report.gaps} == {
+        ("a", "vault-01.example.net"),
+        ("b", "vault-01.example.net"),
+    }
