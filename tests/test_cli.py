@@ -127,6 +127,40 @@ def test_allow_empty_accepts_a_run_that_checked_nothing(write_config: WriteConfi
     assert result.exit_code == 0
 
 
+ONLY_ORPHANS = """
+source: netbox
+systems:
+  netbox: {type: demo-source}
+  icinga: {type: demo-icinga}
+rules:
+  - {id: icinga-test-host, applies_to: {role: test}, require: {system: icinga}}
+orphans: [icinga]
+"""
+
+
+def test_orphans_alone_do_not_fail_the_run(write_config: WriteConfig) -> None:
+    # orphans are usually test hosts; failing cron on them trains people to ignore the tool
+    result = check("--config", str(write_config(ONLY_ORPHANS)))
+    assert result.exit_code == 0
+    assert "1 gaps: 0 errors, 1 warnings." in result.stdout
+
+
+def test_fail_on_warning_makes_orphans_fail_the_run(write_config: WriteConfig) -> None:
+    result = check("--config", str(write_config(ONLY_ORPHANS)), "--fail-on", "warning")
+    assert result.exit_code == 1
+
+
+def test_json_findings_carry_their_severity() -> None:
+    result = check("--demo", "--format", "json")
+    severities = {(f["status"], f["severity"]) for f in json.loads(result.stdout)["findings"]}
+    assert ("orphan", "warning") in severities
+    assert ("missing", "error") in severities
+
+
+def test_fail_on_rejects_unknown_values() -> None:
+    assert check("--demo", "--fail-on", "info").exit_code == 2
+
+
 def test_demo_and_config_together_is_an_error(write_config: WriteConfig) -> None:
     result = check("--demo", "--config", str(write_config(NO_RULES)))
     assert result.exit_code == 2

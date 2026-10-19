@@ -10,7 +10,7 @@ from oneglass.adapters.demo import demo_config
 from oneglass.cli import app
 from oneglass.config import Config, ConfigError, load_config
 from oneglass.engine import RunError, run
-from oneglass.models import Status
+from oneglass.models import Severity, Status
 
 EXAMPLE = Path(__file__).parent.parent / "oneglass.example.yaml"
 
@@ -39,6 +39,18 @@ def test_demo_counts() -> None:
     assert report.checks == 21
     ok = [f for f in report.findings if f.status is Status.OK]
     assert len(ok) == 17
+
+
+def test_orphans_are_warnings_and_other_gaps_are_errors() -> None:
+    report = run(demo_config())
+    assert {(f.status, f.severity) for f in report.findings} == {
+        (Status.OK, None),
+        (Status.MISSING, Severity.ERROR),
+        (Status.UNHEALTHY, Severity.ERROR),
+        (Status.ORPHAN, Severity.WARNING),
+    }
+    assert len(report.failing(Severity.ERROR)) == 4
+    assert len(report.failing(Severity.WARNING)) == 6
 
 
 def test_example_yaml_behaves_like_demo() -> None:
@@ -96,6 +108,7 @@ def test_unavailable_system_is_one_finding_and_the_rest_still_runs() -> None:
     }
     [down] = [f for f in report.findings if f.status is Status.UNAVAILABLE]
     assert down.system == "wazuh"
+    assert down.severity is Severity.ERROR
     assert down.detail == (
         "could not read wazuh: ConnectionError: connection refused; skipped rules: wazuh-agent"
     )

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from enum import StrEnum
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 AttrValue = str | int | bool | list[str]
 
@@ -38,9 +38,21 @@ class Status(StrEnum):
     UNAVAILABLE = "unavailable"  # the system could not be read, so its rules were skipped
 
 
+class Severity(StrEnum):
+    ERROR = "error"  # a real gap: fails the run
+    WARNING = "warning"  # worth a look, e.g. an orphan: fails only with --fail-on warning
+
+
 class Finding(BaseModel):
     rule_id: str
     status: Status
+    severity: Severity | None = None  # None when ok; when not given, it follows from the status
     system: str
     asset: str  # name of the source asset (or of the orphan record); empty when unavailable
     detail: str = ""
+
+    @model_validator(mode="after")
+    def _default_severity(self) -> Finding:
+        if self.severity is None and self.status is not Status.OK:
+            self.severity = Severity.WARNING if self.status is Status.ORPHAN else Severity.ERROR
+        return self

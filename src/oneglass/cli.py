@@ -15,7 +15,7 @@ from . import __version__
 from .adapters.demo import demo_config
 from .config import ConfigError, load_config
 from .engine import Report, RunError, describe, run, why_empty
-from .models import Finding, Status
+from .models import Finding, Severity, Status
 
 app = typer.Typer(
     help="Oneglass: one view of what's covered, and what's missing.",
@@ -47,6 +47,10 @@ def check(
     demo: Annotated[bool, typer.Option("--demo", help="Use built-in demo data.")] = False,
     fmt: Annotated[str, typer.Option("--format", "-f", help="table or json.")] = "table",
     show_all: Annotated[bool, typer.Option("--all", help="Also show checks that passed.")] = False,
+    fail_on: Annotated[
+        Severity,
+        typer.Option("--fail-on", help="Exit 1 on findings of this severity or worse."),
+    ] = Severity.ERROR,
     allow_empty: Annotated[
         bool, typer.Option("--allow-empty", help="Do not fail when no machine was checked.")
     ] = False,
@@ -76,7 +80,7 @@ def check(
     reason = why_empty(cfg, report)
     if reason is not None and not allow_empty:
         _fail(f"no machines were checked: {reason}. Use --allow-empty if that is expected")
-    raise typer.Exit(code=1 if report.gaps else 0)
+    raise typer.Exit(code=1 if report.failing(fail_on) else 0)
 
 
 def _fail(message: str, exc: BaseException | None = None) -> NoReturn:
@@ -92,9 +96,10 @@ def _print_report(report: Report, fmt: str, show_all: bool) -> None:
         typer.echo(report.model_dump_json(indent=2))
         return
     _print_table(report.findings, show_all)
+    errors = sum(f.severity is Severity.ERROR for f in report.gaps)
     Console().print(
         f"\n{report.assets_checked} assets checked, {report.checks} checks, "
-        f"{len(report.gaps)} gaps."
+        f"{len(report.gaps)} gaps: {errors} errors, {len(report.gaps) - errors} warnings."
     )
 
 

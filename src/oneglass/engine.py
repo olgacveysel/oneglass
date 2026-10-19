@@ -10,7 +10,7 @@ from pydantic import BaseModel, PrivateAttr
 from .adapters import REGISTRY, Adapter
 from .config import Config, ConfigError
 from .matching import Matcher
-from .models import Finding, Record, Status
+from .models import Finding, Record, Severity, Status
 from .rules import applies, evaluate_rule
 
 
@@ -43,6 +43,11 @@ class Report(BaseModel):
     @property
     def exceptions(self) -> dict[str, Exception]:
         return self._exceptions
+
+    def failing(self, fail_on: Severity) -> list[Finding]:
+        """The gaps that fail the run: errors, and also warnings when fail_on is warning."""
+        counted = {Severity.ERROR, fail_on}
+        return [f for f in self.gaps if f.severity in counted]
 
 
 def describe(exc: BaseException) -> str:
