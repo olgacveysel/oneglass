@@ -1,4 +1,4 @@
-from oneglass.matching import Matcher, norm_mac
+from oneglass.matching import Matcher, identity, norm_mac
 from oneglass.models import Record
 
 
@@ -55,6 +55,34 @@ def test_alias_maps_odd_names() -> None:
     matcher = Matcher(sources, aliases={"PRODAPI007": "prod-api-07.example.net"})
     assert matcher.match(rec("x", "a", "PRODAPI007")).source_id == "1"
     assert Matcher(sources).match(rec("x", "a", "PRODAPI007")).source_id is None
+
+
+def test_a_hostname_that_is_an_ip_is_an_ip() -> None:
+    # Icinga hosts are often named by their address
+    record = rec("icinga", "a", "192.0.2.11")
+    assert identity(record, {}) == {
+        "uuid": set(),
+        "mac": set(),
+        "fqdn": set(),
+        "ip": {"192.0.2.11"},
+        "short": set(),
+    }
+    match = Matcher([rec("nb", "1", "web-01.example.net", ips=["192.0.2.11"])]).match(record)
+    assert (match.source_id, match.reason) == ("1", "ip")
+
+
+def test_ip_named_machines_do_not_share_a_short_name() -> None:
+    # "10.0.0.5" and "10.0.0.6" used to share the short name "10"
+    sources = [rec("nb", "1", "10.0.0.5"), rec("nb", "2", "10.0.0.6")]
+    match = Matcher(sources).match(rec("icinga", "a", "10.0.0.7"))
+    assert match.source_id is None
+    assert match.candidates == []
+
+
+def test_an_alias_can_name_an_ip_named_record() -> None:
+    sources = [rec("nb", "1", "web-01.example.net")]
+    matcher = Matcher(sources, aliases={"192.0.2.11": "web-01.example.net"})
+    assert matcher.match(rec("icinga", "a", "192.0.2.11")).source_id == "1"
 
 
 def test_unknown_record_has_no_match() -> None:

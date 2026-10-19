@@ -39,13 +39,21 @@ def norm_ip(ip: str) -> str:
 
 def identity(record: Record, aliases: dict[str, str]) -> dict[str, set[str]]:
     """All the normalized identity values a record offers, grouped by kind."""
-    hosts = {norm_host(h) for h in [record.name, *record.hostnames] if h.strip()}
-    hosts = {aliases.get(h, h) for h in hosts}
+    hosts: set[str] = set()
+    ips = {i for i in map(norm_ip, record.ips) if i}
+    for name in [record.name, *record.hostnames]:
+        if not name.strip():
+            continue
+        host = aliases.get(norm_host(name), norm_host(name))
+        if norm_ip(host):  # a name that is an address (Icinga hosts often are) is an IP
+            ips.add(norm_ip(host))
+        else:
+            hosts.add(host)
     return {
         "uuid": {u.strip().lower() for u in record.uuids if u.strip()},
         "mac": {m for m in map(norm_mac, record.macs) if m},
         "fqdn": {h for h in hosts if "." in h},
-        "ip": {i for i in map(norm_ip, record.ips) if i},
+        "ip": ips,
         "short": {h.split(".")[0] for h in hosts},
     }
 
