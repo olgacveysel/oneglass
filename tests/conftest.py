@@ -16,10 +16,18 @@ class Broken(Adapter):
         raise ConnectionError("connection refused\nsecond line that must not be shown")
 
 
+class Empty(Adapter):
+    """A system that answers, but knows nothing (e.g. a token that may not see any object)."""
+
+    def fetch(self) -> list[Record]:
+        return []
+
+
 @pytest.fixture(autouse=True)
 def test_adapters(monkeypatch: pytest.MonkeyPatch) -> None:
     """Make the misbehaving adapters available to every test; the registry is restored after."""
     monkeypatch.setitem(REGISTRY, "test-broken", Broken)
+    monkeypatch.setitem(REGISTRY, "test-empty", Empty)
 
 
 @pytest.fixture

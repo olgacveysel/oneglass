@@ -27,7 +27,8 @@ class SystemResult:
 
 
 class Report(BaseModel):
-    assets_checked: int
+    source_assets: int  # machines the source of truth returned
+    assets_checked: int  # machines at least one rule applied to
     checks: int
     complete: bool = True  # False when a system could not be read
     findings: list[Finding]
@@ -116,10 +117,25 @@ def run(config: Config) -> Report:
                 )
             )
     report = Report(
-        assets_checked=len(checked), checks=checks, complete=not failed, findings=findings
+        source_assets=len(sources),
+        assets_checked=len(checked),
+        checks=checks,
+        complete=not failed,
+        findings=findings,
     )
     report._exceptions.update(failed)
     return report
+
+
+def why_empty(config: Config, report: Report) -> str | None:
+    """Why no machine was checked, or None if at least one was. Checking nothing proves nothing."""
+    if report.assets_checked:
+        return None
+    if not config.rules:
+        return "the config has no rules"
+    if not report.source_assets:
+        return f"source '{config.source}' returned no machines"
+    return "no machine matched the applies_to of any rule"
 
 
 def _unavailable(system: str, exc: Exception, config: Config) -> Finding:

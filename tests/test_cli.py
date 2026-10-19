@@ -36,6 +36,26 @@ rules:
 
 SOURCE_ERROR = "error: source 'netbox' could not be read: ConnectionError: connection refused\n"
 
+NO_RULES = "source: netbox\nsystems:\n  netbox: {type: demo-source}\n"
+
+EMPTY_SOURCE = """
+source: netbox
+systems:
+  netbox: {type: test-empty}
+  icinga: {type: demo-icinga}
+rules:
+  - {id: icinga-host, require: {system: icinga}}
+"""
+
+NOTHING_MATCHES = """
+source: netbox
+systems:
+  netbox: {type: demo-source}
+  icinga: {type: demo-icinga}
+rules:
+  - {id: icinga-host, applies_to: {role: does-not-exist}, require: {system: icinga}}
+"""
+
 
 def check(*args: str) -> Result:
     return CliRunner().invoke(app, ["check", *args])
@@ -81,6 +101,30 @@ def test_unexpected_error_exits_2_without_traceback(monkeypatch: pytest.MonkeyPa
     result = check("--demo")
     assert result.exit_code == 2
     assert result.stderr == "error: internal error: RuntimeError: boom\n"
+
+
+@pytest.mark.parametrize(
+    ("text", "reason"),
+    [
+        (NO_RULES, "the config has no rules"),
+        (EMPTY_SOURCE, "source 'netbox' returned no machines"),
+        (NOTHING_MATCHES, "no machine matched the applies_to of any rule"),
+    ],
+    ids=["no rules", "empty source", "nothing matches"],
+)
+def test_a_run_that_checked_nothing_exits_2(
+    write_config: WriteConfig, text: str, reason: str
+) -> None:
+    result = check("--config", str(write_config(text)))
+    assert result.exit_code == 2
+    assert result.stderr == (
+        f"error: no machines were checked: {reason}. Use --allow-empty if that is expected\n"
+    )
+
+
+def test_allow_empty_accepts_a_run_that_checked_nothing(write_config: WriteConfig) -> None:
+    result = check("--config", str(write_config(NO_RULES)), "--allow-empty")
+    assert result.exit_code == 0
 
 
 def test_tracebacks_never_show_local_variables() -> None:

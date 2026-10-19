@@ -32,6 +32,7 @@ def test_demo_finds_exactly_the_planted_gaps() -> None:
 def test_demo_counts() -> None:
     report = run(demo_config())
     # 7 production machines x 3 rules; test-01 is not production so no rule applies to it
+    assert report.source_assets == 8
     assert report.assets_checked == 7
     assert report.checks == 21
     ok = [f for f in report.findings if f.status is Status.OK]

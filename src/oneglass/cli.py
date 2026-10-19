@@ -14,7 +14,7 @@ from rich.table import Table
 from . import __version__
 from .adapters.demo import demo_config
 from .config import ConfigError, load_config
-from .engine import Report, RunError, describe, run
+from .engine import Report, RunError, describe, run, why_empty
 from .models import Finding, Status
 
 app = typer.Typer(
@@ -47,6 +47,9 @@ def check(
     demo: Annotated[bool, typer.Option("--demo", help="Use built-in demo data.")] = False,
     fmt: Annotated[str, typer.Option("--format", "-f", help="table or json.")] = "table",
     show_all: Annotated[bool, typer.Option("--all", help="Also show checks that passed.")] = False,
+    allow_empty: Annotated[
+        bool, typer.Option("--allow-empty", help="Do not fail when no machine was checked.")
+    ] = False,
     debug: Annotated[bool, typer.Option("--debug", help="Show full tracebacks of errors.")] = False,
 ) -> None:
     """Compare every system against the source of truth and list what is missing."""
@@ -68,6 +71,9 @@ def check(
             traceback.print_exception(error)
     if not report.complete:
         _fail(f"could not read {', '.join(report.exceptions)}, so the results are incomplete")
+    reason = why_empty(cfg, report)
+    if reason is not None and not allow_empty:
+        _fail(f"no machines were checked: {reason}. Use --allow-empty if that is expected")
     raise typer.Exit(code=1 if report.gaps else 0)
 
 
