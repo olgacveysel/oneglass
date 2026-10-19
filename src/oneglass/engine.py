@@ -22,7 +22,7 @@ class RunError(Exception):
 class SystemResult:
     """What one system knows, grouped by which source asset each record belongs to."""
 
-    by_source: dict[str, list[Record]] = field(default_factory=dict)
+    by_source: dict[str, list[Match]] = field(default_factory=dict)
     ambiguous_for: dict[str, list[Match]] = field(default_factory=dict)  # by candidate
     orphans: list[Record] = field(default_factory=list)
 
@@ -76,7 +76,12 @@ def run(config: Config) -> Report:
     except Exception as exc:
         raise RunError(f"source '{config.source}' could not be read: {describe(exc)}") from exc
     _check_unique_ids(config.source, sources)
-    matcher = Matcher(sources, config.aliases, ignore_ips=config.matching.ignore_ips)
+    matcher = Matcher(
+        sources,
+        config.aliases,
+        ignore_ips=config.matching.ignore_ips,
+        short_names=config.matching.short_names == "auto",
+    )
 
     results: dict[str, SystemResult] = {}
     failed: dict[str, Exception] = {}
@@ -92,7 +97,7 @@ def run(config: Config) -> Report:
         for record in records:
             match = matcher.match(record)
             if match.source_id:
-                result.by_source.setdefault(match.source_id, []).append(record)
+                result.by_source.setdefault(match.source_id, []).append(match)
             elif match.candidates:
                 for candidate in match.candidates:
                     result.ambiguous_for.setdefault(candidate, []).append(match)

@@ -164,6 +164,28 @@ def test_json_findings_carry_their_severity() -> None:
     assert ("missing", "error") in severities
 
 
+SHORT_NAME_MATCH = """
+source: netbox
+systems:
+  netbox:
+    type: test-records
+    options: {records: [{native_id: "vm:1", name: web-01.example.net}]}
+  wazuh:
+    type: test-records
+    options: {records: [{native_id: "1", name: WEB-01}]}
+rules:
+  - {id: agent, require: {system: wazuh}}
+"""
+
+
+def test_short_name_matches_are_marked_as_weak(write_config: WriteConfig) -> None:
+    path = str(write_config(SHORT_NAME_MATCH))
+    [finding] = json.loads(check("--config", path, "--format", "json").stdout)["findings"]
+    assert (finding["status"], finding["matched_by"]) == ("ok", "short")
+    table = CliRunner().invoke(app, ["check", "--config", path, "--all"], env={"COLUMNS": "200"})
+    assert "matched by short name only" in table.stdout
+
+
 def test_fail_on_rejects_unknown_values() -> None:
     assert check("--demo", "--fail-on", "info").exit_code == 2
 

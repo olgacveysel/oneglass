@@ -4,7 +4,7 @@ environment or from files (see CLAUDE.md)."""
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import yaml
 from pydantic import (
@@ -13,6 +13,7 @@ from pydantic import (
     Field,
     IPvAnyNetwork,
     ValidationError,
+    field_validator,
     model_validator,
 )
 
@@ -84,9 +85,16 @@ class SystemConfig(BaseModel):
 class MatchingConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    # auto: match on short hostnames when nothing contradicts them; off: never (strict shops)
+    short_names: Literal["auto", "off"] = "auto"
     # Networks whose addresses tell machines apart for nothing (NAT pools, VIP ranges). Added to
     # the built-in list: loopback, link-local, multicast and Docker's default bridge 172.17.0.0/16.
     ignore_ips: list[IPvAnyNetwork] = Field(default_factory=list)
+
+    @field_validator("short_names", mode="before")
+    @classmethod
+    def _bare_off(cls, value: Any) -> Any:
+        return "off" if value is False else value  # YAML 1.1 reads a bare `off` as false
 
 
 class Config(BaseModel):

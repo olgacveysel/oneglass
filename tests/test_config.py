@@ -152,6 +152,23 @@ def test_an_empty_file_is_a_clear_error(write_config: WriteConfig) -> None:
         load_config(write_config(""))
 
 
+def test_short_names_default_to_auto(write_config: WriteConfig) -> None:
+    assert load_config(write_config(BASE)).matching.short_names == "auto"
+
+
+def test_short_names_off_survives_yaml(write_config: WriteConfig) -> None:
+    # YAML 1.1 reads a bare `off` as false
+    text = BASE + "matching: {short_names: off}\n"
+    assert load_config(write_config(text)).matching.short_names == "off"
+
+
+def test_short_names_rejects_other_values(write_config: WriteConfig) -> None:
+    with pytest.raises(
+        ConfigError, match=r"matching\.short_names: Input should be 'auto' or 'off'"
+    ):
+        load_config(write_config(BASE + "matching: {short_names: sometimes}\n"))
+
+
 def test_ignore_ips_are_networks(write_config: WriteConfig) -> None:
     config = load_config(
         write_config(BASE + "matching: {ignore_ips: [10.99.0.0/16, 'fd00::/8']}\n")

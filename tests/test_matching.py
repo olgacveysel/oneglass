@@ -204,6 +204,13 @@ def test_more_networks_can_be_ignored() -> None:
     assert (match.source_id, match.reason) == ("B", "ip")
 
 
+def test_short_names_can_be_switched_off() -> None:
+    sources = [rec("nb", "1", "web-01.example.net")]
+    strict = Matcher(sources, short_names=False)
+    assert strict.match(rec("wazuh", "a", "WEB-01")).source_id is None
+    assert strict.match(rec("icinga", "b", "web-01.example.net")).source_id == "1"
+
+
 def test_unknown_record_has_no_match() -> None:
     match = Matcher([rec("nb", "1", "web-01.example.net")]).match(rec("x", "a", "stranger"))
     assert match.source_id is None

@@ -113,10 +113,12 @@ class Matcher:
         sources: list[Record],
         aliases: dict[str, str] | None = None,
         ignore_ips: Sequence[IPNetwork] = (),
+        short_names: bool = True,
     ) -> None:
         # aliases: {"PRODAPI007": "prod-api-07.example.net"} (odd name -> the name the source uses)
         self.aliases = {norm_host(k): norm_host(v) for k, v in (aliases or {}).items()}
         self.ignored = (*IGNORED_NETWORKS, *ignore_ips)
+        self.short_names = short_names
         self._names = {source.native_id: source.name for source in sources}
         self._identities = {s.native_id: identity(s, self.aliases, self.ignored) for s in sources}
         self._index: dict[str, dict[str, set[str]]] = {kind: {} for kind in KIND_ORDER}
@@ -139,7 +141,9 @@ class Matcher:
         for kind in HARD_KINDS:
             ident[kind] -= self._shared[kind]
         found = {kind: self._lookup(kind, ident[kind]) for kind in KIND_ORDER}
-        if ident["fqdn"]:
+        if not self.short_names:
+            found["short"] = set()
+        elif ident["fqdn"]:
             # a short name never links two machines whose full names say they are different
             found["short"] = {c for c in found["short"] if self._same_or_no_fqdn(c, ident)}
         for kind in KIND_ORDER:

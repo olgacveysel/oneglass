@@ -50,6 +50,8 @@ class Finding(BaseModel):
     system: str
     asset: str  # name of the source asset (or of the orphan record); empty when unavailable
     detail: str = ""
+    # How the record was tied to the asset (ok, unhealthy): uuid, mac, fqdn, ip, or short (weak)
+    matched_by: str | None = None
 
     @model_validator(mode="after")
     def _default_severity(self) -> Finding:

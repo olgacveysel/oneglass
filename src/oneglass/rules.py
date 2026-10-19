@@ -68,18 +68,26 @@ def applies(rule: Rule, asset: Record) -> bool:
 def evaluate_rule(rule: Rule, asset: Record, result: SystemResult) -> Finding:
     system = rule.require.system
     wanted = rule.require.state
-    records = result.by_source.get(asset.native_id, [])
+    matches = result.by_source.get(asset.native_id, [])
 
-    if any(r.state in wanted for r in records):
-        return Finding(rule_id=rule.id, status=Status.OK, system=system, asset=asset.name)
-    if records:
-        seen = ", ".join(sorted({r.state for r in records}))
+    good = [m for m in matches if m.record.state in wanted]
+    if good:
+        return Finding(
+            rule_id=rule.id,
+            status=Status.OK,
+            system=system,
+            asset=asset.name,
+            matched_by=good[0].reason,
+        )
+    if matches:
+        seen = ", ".join(sorted({m.record.state for m in matches}))
         return Finding(
             rule_id=rule.id,
             status=Status.UNHEALTHY,
             system=system,
             asset=asset.name,
             detail=f"{system} reports '{seen}', wanted: {', '.join(wanted)}",
+            matched_by=matches[0].reason,
         )
     ambiguous = result.ambiguous_for.get(asset.native_id, [])
     if ambiguous:

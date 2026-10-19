@@ -206,6 +206,30 @@ def test_conflicting_evidence_is_reported_as_ambiguous() -> None:
     )
 
 
+def test_findings_say_how_the_record_was_matched() -> None:
+    report = run(demo_config())
+    matched_by = {(f.system, f.matched_by) for f in report.findings if f.status is Status.OK}
+    assert matched_by == {("wazuh", "ip"), ("icinga", "fqdn"), ("itop", "fqdn")}
+    assert all(f.matched_by is None for f in report.gaps if f.status is not Status.UNHEALTHY)
+    [unhealthy] = [f for f in report.findings if f.status is Status.UNHEALTHY]
+    assert unhealthy.matched_by == "ip"
+
+
+SHORT_ONLY_SOURCE = [{"native_id": "vm:1", "name": "web-01.example.net"}]
+SHORT_ONLY_TARGET = [{"native_id": "1", "name": "WEB-01"}]
+
+
+def test_short_name_matches_are_marked() -> None:
+    [finding] = run(records_config(SHORT_ONLY_SOURCE, SHORT_ONLY_TARGET)).findings
+    assert (finding.status, finding.matched_by) == (Status.OK, "short")
+
+
+def test_short_names_off_from_the_config_reaches_matching() -> None:
+    config = records_config(SHORT_ONLY_SOURCE, SHORT_ONLY_TARGET, matching={"short_names": "off"})
+    [finding] = run(config).findings
+    assert finding.status is Status.MISSING
+
+
 def test_cli_demo_exits_1_when_gaps_exist() -> None:
     result = CliRunner().invoke(app, ["check", "--demo"])
     assert result.exit_code == 1
