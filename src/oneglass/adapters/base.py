@@ -28,6 +28,12 @@ class Adapter(ABC):
 
 def register(type_name: str) -> Callable[[type[Adapter]], type[Adapter]]:
     def decorator(cls: type[Adapter]) -> type[Adapter]:
+        if type_name in REGISTRY:  # never let one adapter silently replace another
+            taken = REGISTRY[type_name]
+            raise ValueError(
+                f"adapter type '{type_name}' is already registered by "
+                f"{taken.__module__}.{taken.__qualname__}"
+            )
         REGISTRY[type_name] = cls
         return cls
 
