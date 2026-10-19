@@ -7,9 +7,11 @@ from pathlib import Path
 from typing import Any
 
 import yaml
-from pydantic import BaseModel, Field, ValidationError, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from .rules import Rule
+
+RESERVED_RULE_IDS = {"orphan", "unavailable"}  # used by findings the engine makes itself
 
 
 class ConfigError(Exception):
@@ -17,11 +19,15 @@ class ConfigError(Exception):
 
 
 class SystemConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")  # a typo must be an error, not silently ignored
+
     type: str  # which adapter to use, e.g. "netbox", "wazuh", "demo-source"
     options: dict[str, Any] = Field(default_factory=dict)
 
 
 class Config(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     source: str  # name of the system that is the source of truth
     systems: dict[str, SystemConfig]
     aliases: dict[str, str] = Field(default_factory=dict)
@@ -33,7 +39,13 @@ class Config(BaseModel):
         if self.source not in self.systems:
             raise ValueError(f"source '{self.source}' is not defined under systems")
         others = set(self.systems) - {self.source}
+        seen: set[str] = set()
         for rule in self.rules:
+            if rule.id in RESERVED_RULE_IDS:
+                raise ValueError(f"rule id '{rule.id}' is reserved; choose another id")
+            if rule.id in seen:
+                raise ValueError(f"rule id '{rule.id}' is used more than once")
+            seen.add(rule.id)
             if rule.require.system not in others:
                 raise ValueError(
                     f"rule '{rule.id}' requires system '{rule.require.system}', which is not a "
