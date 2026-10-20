@@ -93,7 +93,7 @@ def test_a_bad_token(mock: respx.MockRouter) -> None:
     mock.get("/servers").respond(401, json=fixture("error_unauthorized.json"))
     with pytest.raises(AdapterError) as info:
         adapter().fetch()
-    assert info.value.reason == "HTTP 401 from GET /servers: check the token and what it may read"
+    assert info.value.reason == "HTTP 401 from GET /servers: check the token"
 
 
 def test_an_answer_that_is_not_a_server_list(mock: respx.MockRouter) -> None:
