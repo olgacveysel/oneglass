@@ -28,12 +28,11 @@ FastAPI + Jinja2 + HTMX (web view), prometheus_client (metrics). **No React, no 
 step.** No database until there is a clear need (then SQLite).
 
 ```bash
-python -m venv .venv && . .venv/bin/activate
-pip install -e ".[dev]"
-pytest -q              # tests
-ruff check . && ruff format --check .
-mypy src               # strict
-oneglass check --demo  # try it with built-in demo data
+uv sync                          # .venv with Python 3.12 and the dev tools pinned in uv.lock
+uv run pytest -q                 # tests
+uv run ruff check . && uv run ruff format --check .
+uv run mypy src                  # strict
+uv run oneglass check --demo     # try it with built-in demo data
 ```
 
 All four checks (pytest, ruff check, ruff format, mypy) must pass before any change is finished.
