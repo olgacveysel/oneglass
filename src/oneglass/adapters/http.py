@@ -99,6 +99,7 @@ class Api:
         self.timeout = options.timeout
         self._base = str(httpx.URL(options.url).copy_with(query=None, fragment=None))
         self._secrets: list[str] = []  # revealed for a header: masked in every error message
+        self._login_hint = "check the token and what it may read"
         headers = {"Accept": "application/json"}
         token = read_secret(system, "token", options.token_env, options.token_file)
         if token is not None:
@@ -106,8 +107,10 @@ class Api:
         auth = None
         if basic is not None:
             auth = httpx.BasicAuth(basic[0], self._reveal(basic[1]))
+            self._login_hint = "check the username and password"
         if httpx.URL(options.url).scheme == "http" and (token is not None or basic is not None):
-            log.warning("%s: url is http://, so the token travels unencrypted", system)
+            secret = "password" if basic is not None else "token"
+            log.warning("%s: url is http://, so the %s travels unencrypted", system, secret)
         self._client = httpx.Client(
             base_url=options.url,
             headers=headers,
@@ -232,7 +235,7 @@ class Api:
                 "set url to where it redirects to"
             )
         if status in (401, 403):
-            raise self._error(f"HTTP {status} from {where}: check the token and what it may read")
+            raise self._error(f"HTTP {status} from {where}: {self._login_hint}")
         if status == 404:
             raise self._error(
                 f"HTTP 404 from {where}: check url, and that this API version has that path"
