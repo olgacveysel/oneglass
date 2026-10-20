@@ -21,7 +21,8 @@ Oneglass is **read-only**. It never changes anything in the systems it reads.
 
 ## Try it (no real systems needed)
 
-With [uv](https://docs.astral.sh/uv/) installed:
+With [uv](https://docs.astral.sh/uv/) installed (Windows: `winget install --id astral-sh.uv -e`),
+the same two commands work on Windows, Linux and macOS:
 
 ```bash
 uv sync
