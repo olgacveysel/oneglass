@@ -1,0 +1,22 @@
+{
+  "servers": [
+    {
+      "id": 44,
+      "name": "build-07",
+      "status": "initializing",
+      "created": "2026-10-20T07:58:00Z",
+      "public_net": {"ipv4": null, "ipv6": null, "floating_ips": [], "firewalls": []},
+      "private_net": [],
+      "server_type": {"id": 22, "name": "cx23", "cores": 2, "memory": 4.0, "disk": 40, "architecture": "x86"},
+      "location": {"id": 3, "name": "hel1", "city": "Helsinki", "country": "FI", "network_zone": "eu-central"},
+      "image": null,
+      "volumes": [],
+      "load_balancers": [],
+      "placement_group": null,
+      "primary_disk_size": 40
+    }
+  ],
+  "meta": {
+    "pagination": {"page": 2, "per_page": 50, "previous_page": 1, "next_page": null, "last_page": 2, "total_entries": 3}
+  }
+}

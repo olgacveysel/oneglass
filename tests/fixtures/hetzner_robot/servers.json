@@ -1,0 +1,50 @@
+[
+  {
+    "server": {
+      "server_ip": "203.0.113.31",
+      "server_ipv6_net": "2001:db8:31::",
+      "server_number": 321,
+      "server_name": "mail-01.example.net",
+      "product": "AX42",
+      "dc": "FSN1-DC10",
+      "traffic": "unlimited",
+      "status": "ready",
+      "cancelled": false,
+      "paid_until": "2026-11-30",
+      "ip": ["203.0.113.31", "203.0.113.32"],
+      "subnet": [{"ip": "2001:db8:31::", "mask": "64"}]
+    }
+  },
+  {
+    "server": {
+      "server_ip": "203.0.113.41",
+      "server_ipv6_net": "2001:db8:41::",
+      "server_number": 322,
+      "server_name": "backup-01",
+      "product": "SX65",
+      "dc": "HEL1-DC2",
+      "traffic": "unlimited",
+      "status": "ready",
+      "cancelled": true,
+      "paid_until": "2026-10-31",
+      "ip": ["203.0.113.41"],
+      "subnet": null
+    }
+  },
+  {
+    "server": {
+      "server_ip": null,
+      "server_ipv6_net": "2001:db8:51::",
+      "server_number": 323,
+      "server_name": "",
+      "product": "EX44",
+      "dc": "NBG1-DC3",
+      "traffic": "unlimited",
+      "status": "in process",
+      "cancelled": false,
+      "paid_until": "2026-11-15",
+      "ip": [],
+      "subnet": [{"ip": "2001:db8:51::", "mask": "64"}]
+    }
+  }
+]

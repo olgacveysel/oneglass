@@ -7,9 +7,11 @@ Core models, identity matching, rule engine, config, CLI (`check`, JSON output, 
 adapters with planted gaps, tests, strict typing.
 
 ## M1: first real adapters (read-only)
-NetBox (source), Wazuh, Icinga2, iTop. Credentials from env or files. Pagination, timeouts, clear
-errors. Fixture-based tests with `respx`. First run on a real fleet; fix identity-matching surprises.
-Prometheus metrics output (text file or small endpoint).
+Done: Hetzner Cloud and Hetzner Robot, tested against Hetzner's documented answers; the first run
+on a live account is still to come. Next: NetBox (source), Wazuh, Icinga2, iTop. Credentials from
+env or files. Pagination, timeouts, clear errors. Fixture-based tests with `respx`. First run on a
+real fleet; fix identity-matching surprises. Prometheus metrics output (text file or small
+endpoint).
 
 ## M2: see it
 Web view (FastAPI + Jinja2 + HTMX): coverage table, filters, per-asset detail. Textual TUI. Aliases
@@ -35,4 +37,9 @@ host-audit tool (for example Nöbet) as just another system.
 - Differing UUIDs are now a conflict. Some tools report SMBIOS UUIDs with the first three groups
   byte-swapped (seen with VMware); hypervisor adapters must normalize byte order. Verify per
   system before relying on UUIDs.
+- Only one system can be the source of truth. A fleet spread over several systems (Hetzner Cloud
+  projects and Hetzner Robot, say) cannot yet be the source together.
+- Hetzner reports IPv6 only as /64 networks, so IPv6 is not used to match Hetzner servers.
+- Hetzner documents no read-only Robot webservice user: the password Oneglass needs could change
+  servers. Oneglass only sends GET requests; keep the password where only it can read it.
 - No history: each run is a fresh snapshot.
