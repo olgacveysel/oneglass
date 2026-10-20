@@ -172,7 +172,7 @@ def load_config(path: Path) -> Config:
     try:
         return Config.model_validate(data)
     except ValidationError as exc:
-        raise ConfigError(f"invalid config {path}:\n{_describe(exc)}") from exc
+        raise ConfigError(f"invalid config {path}:\n{describe_errors(exc)}") from exc
 
 
 def _yaml_problem(exc: yaml.YAMLError) -> str:
@@ -183,7 +183,7 @@ def _yaml_problem(exc: yaml.YAMLError) -> str:
     return "not valid YAML"
 
 
-def _describe(exc: ValidationError) -> str:
+def describe_errors(exc: ValidationError) -> str:
     """One line per problem: where and what. Never the value, which could be a secret."""
     lines = []
     for error in exc.errors(include_url=False, include_context=False, include_input=False):

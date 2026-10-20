@@ -3,13 +3,27 @@ Records. It never changes anything in that system."""
 
 from __future__ import annotations
 
+import os
 from abc import ABC, abstractmethod
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
+from pathlib import Path
 from typing import Any
 
+from pydantic import BaseModel, SecretStr, ValidationError
+
+from ..config import ConfigError, describe_errors
 from ..models import Record
 
 REGISTRY: dict[str, type[Adapter]] = {}
+
+
+class AdapterError(Exception):
+    """A system could not be read. Says which system and what to check; never holds a secret."""
+
+    def __init__(self, system: str, reason: str) -> None:
+        super().__init__(f"{system}: {reason}")
+        self.system = system
+        self.reason = reason
 
 
 class Adapter(ABC):
@@ -19,7 +33,7 @@ class Adapter(ABC):
 
     @abstractmethod
     def fetch(self) -> list[Record]:
-        """Return every record this system knows. Read-only. Raise a clear error on failure.
+        """Return every record this system knows. Read-only. Raise AdapterError on failure.
 
         A source adapter must give every record its own `native_id`. If the system numbers several
         kinds of objects separately (NetBox VMs and devices), prefix the kind: "vm:5", "device:5".
@@ -38,3 +52,33 @@ def register(type_name: str) -> Callable[[type[Adapter]], type[Adapter]]:
         return cls
 
     return decorator
+
+
+def parse_options[T: BaseModel](system: str, model: type[T], options: Mapping[str, Any]) -> T:
+    """Check an adapter's options; call it in __init__. Errors name the option, never its value."""
+    try:
+        return model.model_validate(options)
+    except ValidationError as exc:
+        raise ConfigError(f"system '{system}' options:\n{describe_errors(exc)}") from exc
+
+
+def read_secret(system: str, name: str, env: str | None, file: Path | None) -> SecretStr | None:
+    """The secret named by `<name>_env` (a variable) or `<name>_file` (a path), or None if neither
+    is set. Call it from fetch(), so a missing secret makes only this system unavailable."""
+    if env is not None:
+        value = os.environ.get(env, "").strip()
+        if not value:
+            raise AdapterError(system, f"{name}_env names {env}, which is not set or empty")
+        return SecretStr(value)
+    if file is not None:
+        try:
+            value = file.read_text(encoding="utf-8").strip()
+        except UnicodeDecodeError as exc:
+            raise AdapterError(system, f"{name}_file {file} is not UTF-8 text") from exc
+        except OSError as exc:
+            why = exc.strerror or type(exc).__name__
+            raise AdapterError(system, f"cannot read {name}_file {file}: {why}") from exc
+        if not value:
+            raise AdapterError(system, f"{name}_file {file} is empty")
+        return SecretStr(value)
+    return None

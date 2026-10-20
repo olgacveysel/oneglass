@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 
 from pydantic import BaseModel, PrivateAttr
 
-from .adapters import REGISTRY, Adapter
+from .adapters import REGISTRY, Adapter, AdapterError
 from .config import Config, ConfigError
 from .matching import Match, Matcher
 from .models import Finding, Record, Severity, Status
@@ -52,7 +52,10 @@ class Report(BaseModel):
 
 
 def describe(exc: BaseException) -> str:
-    """One line for humans: the error type and the first line of its message."""
+    """One line for humans: the error type and the first line of its message. An AdapterError
+    is written for humans already, so it is shown as it is."""
+    if isinstance(exc, AdapterError):
+        return exc.reason
     lines = str(exc).strip().splitlines()
     return f"{type(exc).__name__}: {lines[0]}" if lines else type(exc).__name__
 
@@ -65,7 +68,9 @@ def build_adapters(config: Config) -> dict[str, Adapter]:
             raise ConfigError(f"system '{name}': unknown type '{system.type}' (known: {known})")
         try:
             adapters[name] = REGISTRY[system.type](name, system.options)
-        except Exception as exc:  # the adapter rejected its options, e.g. an unset token_env
+        except ConfigError:
+            raise  # parse_options names the system and every bad option already
+        except Exception as exc:  # the adapter rejected its options some other way
             raise ConfigError(f"system '{name}': {describe(exc)}") from exc
     return adapters
 

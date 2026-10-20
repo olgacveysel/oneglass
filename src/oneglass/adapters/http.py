@@ -1,0 +1,270 @@
+"""Shared HTTP plumbing for adapters: timeouts, TLS, credentials, paging and errors in one place,
+so that every adapter gets them right.
+
+It is read-only: there is no put, patch or delete. post() exists only for APIs that read through
+POST (iTop's core/get, Wazuh's login).
+
+Options every HTTP adapter accepts (list them in the adapter's docstring too):
+  url         base URL of the API, e.g. https://netbox.example.net
+  token_env   name of an environment variable that holds the API token
+  token_file  path of a file that holds the API token, e.g. a Docker or systemd secret
+  timeout     seconds to wait for each answer (default 30)
+  verify_tls  false turns certificate checks off and warns on every run (default true)
+  ca_file     CA bundle for an internal CA; the better fix than verify_tls: false. Without it the
+              certifi bundle is used, not the operating system's certificate store.
+
+An adapter extends HttpOptions with its own options, checks them when it is created and reads
+when it fetches:
+
+    class NetboxOptions(HttpOptions):
+        tag: str | None = None
+
+    @register("netbox")
+    class Netbox(Adapter):
+        def __init__(self, name: str, options: dict[str, Any]) -> None:
+            super().__init__(name, options)
+            self.settings = parse_options(name, NetboxOptions, options)
+
+        def fetch(self) -> list[Record]:
+            with Api(self.name, self.settings, scheme="Token") as api:
+                return [to_record(vm) for vm in api.follow_next("/api/virtualization/...")]
+"""
+
+from __future__ import annotations
+
+import logging
+import ssl
+from collections.abc import Iterator, Mapping
+from pathlib import Path
+from typing import Any
+from urllib.parse import quote
+
+import httpx
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator, model_validator
+
+from .base import AdapterError, read_secret
+
+log = logging.getLogger(__name__)
+
+MAX_PAGES = 10_000  # a paged list longer than this is a server that never stops
+
+
+class HttpOptions(BaseModel):
+    model_config = ConfigDict(extra="forbid")  # a typo such as verify_ssl must be an error
+
+    url: str
+    token_env: str | None = None
+    token_file: Path | None = None
+    timeout: float = Field(default=30, gt=0)
+    verify_tls: bool = True
+    ca_file: Path | None = None
+
+    @field_validator("url")
+    @classmethod
+    def _http_url(cls, url: str) -> str:
+        try:
+            parsed = httpx.URL(url)
+        except httpx.InvalidURL:
+            parsed = httpx.URL()
+        if parsed.scheme not in ("http", "https") or not parsed.host:
+            raise ValueError("must start with https:// (or http://) and name a host")
+        if parsed.userinfo:
+            raise ValueError(
+                "must not contain a user name or password; use token_env or token_file"
+            )
+        return url
+
+    @model_validator(mode="after")
+    def _consistent(self) -> HttpOptions:
+        if self.token_env is not None and self.token_file is not None:
+            raise ValueError("set token_env or token_file, not both")
+        if self.ca_file is not None and not self.verify_tls:
+            raise ValueError("ca_file has no effect with verify_tls: false; drop one of them")
+        return self
+
+
+class Api:
+    """A read-only HTTP client for one system; use it as a context manager. Every failure is an
+    AdapterError that names the system, says what to check, and never holds a secret."""
+
+    def __init__(
+        self,
+        system: str,
+        options: HttpOptions,
+        *,
+        scheme: str = "Bearer",
+        basic: tuple[str, SecretStr] | None = None,
+    ) -> None:
+        self.system = system
+        self.timeout = options.timeout
+        self._base = str(httpx.URL(options.url).copy_with(query=None, fragment=None))
+        self._secrets: list[str] = []  # revealed for a header: masked in every error message
+        headers = {"Accept": "application/json"}
+        token = read_secret(system, "token", options.token_env, options.token_file)
+        if token is not None:
+            headers["Authorization"] = f"{scheme} {self._reveal(token)}"
+        auth = None
+        if basic is not None:
+            auth = httpx.BasicAuth(basic[0], self._reveal(basic[1]))
+        if httpx.URL(options.url).scheme == "http" and (token is not None or basic is not None):
+            log.warning("%s: url is http://, so the token travels unencrypted", system)
+        self._client = httpx.Client(
+            base_url=options.url,
+            headers=headers,
+            auth=auth,
+            timeout=options.timeout,
+            verify=self._verify(options),
+            follow_redirects=False,  # a redirect could carry the token to another host
+        )
+
+    def __enter__(self) -> Api:
+        return self
+
+    def __exit__(self, *exc_info: object) -> None:
+        self._client.close()
+
+    def authorize(self, token: SecretStr, scheme: str = "Bearer") -> None:
+        """Use a token obtained at run time, e.g. the JWT Wazuh returns after login."""
+        self._client.headers["Authorization"] = f"{scheme} {self._reveal(token)}"
+
+    def get(self, path: str, params: Mapping[str, Any] | None = None) -> Any:
+        """GET a path under url and return the decoded JSON."""
+        return self._request("GET", path, params=params)
+
+    def post(self, path: str, *, json: Any = None, data: Mapping[str, Any] | None = None) -> Any:
+        """POST, for APIs that read through POST only. Never use it to change anything."""
+        return self._request("POST", path, json=json, data=data)
+
+    def follow_next(
+        self,
+        path: str,
+        *,
+        items: str = "results",
+        next_link: str = "next",
+        params: Mapping[str, Any] | None = None,
+        max_pages: int = MAX_PAGES,
+    ) -> Iterator[Any]:
+        """The items of a list whose pages link to the next one (NetBox: results, next)."""
+        query: Any = params
+        for _ in range(max_pages):
+            page = self.get(path, query)
+            yield from self._list(page, items, path)
+            link = page.get(next_link) if isinstance(page, dict) else None
+            if not link:
+                return
+            path, query = self._on_this_server(str(link))
+        raise self._error(f"GET {path}: still more pages after {max_pages}; paging does not end")
+
+    def by_offset(
+        self,
+        path: str,
+        *,
+        items: str,
+        total: str,
+        limit: int = 500,
+        params: Mapping[str, Any] | None = None,
+        max_pages: int = MAX_PAGES,
+    ) -> Iterator[Any]:
+        """The items of a list paged by offset and limit (Wazuh: data.affected_items and
+        data.total_affected_items). Items, total: dotted paths into the answer."""
+        offset = 0
+        for _ in range(max_pages):
+            page = self.get(path, {**(params or {}), "offset": offset, "limit": limit})
+            batch = self._list(page, items, path)
+            yield from batch
+            offset += len(batch)
+            count = _dig(page, total)
+            # a server may return fewer than asked for (it caps the limit): go by the total
+            if not batch or (isinstance(count, int) and offset >= count):
+                return
+        raise self._error(f"GET {path}: still more pages after {max_pages}; paging does not end")
+
+    def _request(self, method: str, path: str, **kwargs: Any) -> Any:
+        where = f"{method} {path.split('?')[0]}"  # a query string can hold secrets: never shown
+        try:
+            response = self._client.request(method, path, **kwargs)
+        except httpx.TimeoutException as exc:
+            raise self._error(
+                f"no answer to {where} within {self.timeout:g}s; check url, or raise timeout"
+            ) from exc
+        except httpx.ConnectError as exc:
+            if "CERTIFICATE_VERIFY_FAILED" in str(exc):
+                raise self._error(
+                    f"the TLS certificate of {self._base} could not be verified; "
+                    "set ca_file to your CA bundle"
+                ) from exc
+            raise self._error(f"cannot connect to {self._base}: {_first_line(exc)}") from exc
+        except httpx.HTTPError as exc:
+            raise self._error(f"{where} failed: {type(exc).__name__}: {_first_line(exc)}") from exc
+        status = response.status_code
+        if response.is_redirect:
+            raise self._error(
+                f"HTTP {status} from {where}: the server redirects; "
+                "set url to where it redirects to"
+            )
+        if status in (401, 403):
+            raise self._error(f"HTTP {status} from {where}: check the token and what it may read")
+        if status == 404:
+            raise self._error(
+                f"HTTP 404 from {where}: check url, and that this API version has that path"
+            )
+        if response.is_error:
+            raise self._error(f"HTTP {status} from {where}")
+        try:
+            return response.json()
+        except ValueError as exc:
+            raise self._error(f"{where} did not return JSON; check url") from exc
+
+    def _list(self, page: Any, items: str, path: str) -> list[Any]:
+        found = _dig(page, items)
+        if not isinstance(found, list):
+            raise self._error(f"GET {path}: the answer has no list at '{items}'; check url")
+        return found
+
+    def _on_this_server(self, link: str) -> tuple[str, httpx.QueryParams]:
+        """Follow a next link on the configured server only. NetBox behind a TLS proxy often
+        links to http://; followed as is, that would send the token unencrypted, or elsewhere."""
+        url = httpx.URL(link)
+        path = url.path
+        base_path = self._client.base_url.path  # httpx keeps it with a trailing slash
+        if path.startswith(base_path):
+            path = "/" + path[len(base_path) :]  # relative to url, like the paths adapters pass
+        return path, url.params
+
+    def _verify(self, options: HttpOptions) -> ssl.SSLContext | bool:
+        if not options.verify_tls:
+            log.warning(
+                "%s: TLS verification is off (verify_tls: false); anyone on the network path "
+                "can read the token and change the answers",
+                self.system,
+            )
+            return False
+        if options.ca_file is None:
+            return True
+        try:
+            return ssl.create_default_context(cafile=str(options.ca_file))
+        except (OSError, ssl.SSLError) as exc:
+            raise self._error(f"cannot load ca_file {options.ca_file}: {_first_line(exc)}") from exc
+
+    def _reveal(self, secret: SecretStr) -> str:
+        value = secret.get_secret_value()
+        self._secrets += [value, quote(value, safe="")]
+        return value
+
+    def _error(self, reason: str) -> AdapterError:
+        for secret in self._secrets:  # the last line of defense: messages are built without them
+            reason = reason.replace(secret, "***")
+        return AdapterError(self.system, reason)
+
+
+def _dig(data: Any, dotted: str) -> Any:
+    for key in dotted.split("."):
+        if not isinstance(data, dict) or key not in data:
+            return None
+        data = data[key]
+    return data
+
+
+def _first_line(exc: BaseException) -> str:
+    lines = str(exc).strip().splitlines()
+    return lines[0] if lines else type(exc).__name__
