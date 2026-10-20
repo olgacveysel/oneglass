@@ -48,6 +48,13 @@ class DuplicateIds(Adapter):
         ]
 
 
+class Records(Adapter):
+    """Returns the records listed in its options: {records: [{native_id: "1", name: "web-01"}]}."""
+
+    def fetch(self) -> list[Record]:
+        return [Record.model_validate({"system": self.name, **r}) for r in self.options["records"]]
+
+
 @pytest.fixture(autouse=True)
 def test_adapters(monkeypatch: pytest.MonkeyPatch) -> None:
     """Make the misbehaving adapters available to every test; the registry is restored after."""
@@ -55,6 +62,7 @@ def test_adapters(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setitem(REGISTRY, "test-bad-options", BadOptions)
     monkeypatch.setitem(REGISTRY, "test-empty", Empty)
     monkeypatch.setitem(REGISTRY, "test-duplicate-ids", DuplicateIds)
+    monkeypatch.setitem(REGISTRY, "test-records", Records)
 
 
 @pytest.fixture

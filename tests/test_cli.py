@@ -66,7 +66,12 @@ def test_unreadable_target_exits_2_and_still_reports_the_rest(write_config: Writ
     assert result.exit_code == 2
     report = json.loads(result.stdout)
     assert report["complete"] is False
-    assert {f["status"] for f in report["findings"]} == {"unavailable", "ok", "missing"}
+    assert {f["status"] for f in report["findings"]} == {
+        "unavailable",
+        "ok",
+        "missing",
+        "ambiguous",
+    }
     assert result.stderr == "error: could not read wazuh, so the results are incomplete\n"
 
 
@@ -149,7 +154,7 @@ def test_orphans_alone_do_not_fail_the_run(write_config: WriteConfig) -> None:
     # orphans are usually test hosts; failing cron on them trains people to ignore the tool
     result = check("--config", str(write_config(ONLY_ORPHANS)))
     assert result.exit_code == 0
-    assert "1 gaps: 0 errors, 1 warnings." in result.stdout
+    assert "2 gaps: 0 errors, 2 warnings." in result.stdout
 
 
 def test_fail_on_warning_makes_orphans_fail_the_run(write_config: WriteConfig) -> None:
@@ -162,6 +167,28 @@ def test_json_findings_carry_their_severity() -> None:
     severities = {(f["status"], f["severity"]) for f in json.loads(result.stdout)["findings"]}
     assert ("orphan", "warning") in severities
     assert ("missing", "error") in severities
+
+
+SHORT_NAME_MATCH = """
+source: netbox
+systems:
+  netbox:
+    type: test-records
+    options: {records: [{native_id: "vm:1", name: web-01.example.net}]}
+  wazuh:
+    type: test-records
+    options: {records: [{native_id: "1", name: WEB-01}]}
+rules:
+  - {id: agent, require: {system: wazuh}}
+"""
+
+
+def test_short_name_matches_are_marked_as_weak(write_config: WriteConfig) -> None:
+    path = str(write_config(SHORT_NAME_MATCH))
+    [finding] = json.loads(check("--config", path, "--format", "json").stdout)["findings"]
+    assert (finding["status"], finding["matched_by"]) == ("ok", "short")
+    table = CliRunner().invoke(app, ["check", "--config", path, "--all"], env={"COLUMNS": "200"})
+    assert "matched by short name only" in table.stdout
 
 
 def test_fail_on_rejects_unknown_values() -> None:

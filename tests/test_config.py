@@ -1,6 +1,7 @@
 """Config loading and validation: mistakes must be errors, never a silent "all clear"."""
 
 from collections.abc import Callable
+from ipaddress import ip_network
 from pathlib import Path
 
 import pytest
@@ -29,8 +30,9 @@ systems:
             "apply_to",
         ),
         (BASE + "rules:\n  - {id: r, require: {system: icinga, states: [present]}}\n", "states"),
+        (BASE + "matching: {ignore_ip: []}\n", "ignore_ip"),
     ],
-    ids=["top level", "top level list", "system", "rule", "requirement"],
+    ids=["top level", "top level list", "system", "rule", "requirement", "matching"],
 )
 def test_unknown_keys_are_rejected(write_config: WriteConfig, text: str, key: str) -> None:
     with pytest.raises(ConfigError, match=rf"\b{key}\b"):
@@ -46,7 +48,7 @@ def test_duplicate_rule_ids_are_rejected(write_config: WriteConfig) -> None:
         load_config(write_config(text))
 
 
-@pytest.mark.parametrize("rule_id", ["orphan", "unavailable"])
+@pytest.mark.parametrize("rule_id", ["orphan", "unavailable", "ambiguous"])
 def test_rule_ids_used_by_the_engine_are_reserved(write_config: WriteConfig, rule_id: str) -> None:
     text = BASE + f"rules:\n  - {{id: {rule_id}, require: {{system: icinga}}}}\n"
     with pytest.raises(ConfigError, match=f"rule id '{rule_id}' is reserved"):
@@ -150,6 +152,36 @@ def test_an_empty_file_is_a_clear_error(write_config: WriteConfig) -> None:
         load_config(write_config(""))
 
 
+def test_short_names_default_to_auto(write_config: WriteConfig) -> None:
+    assert load_config(write_config(BASE)).matching.short_names == "auto"
+
+
+def test_short_names_off_survives_yaml(write_config: WriteConfig) -> None:
+    # YAML 1.1 reads a bare `off` as false
+    text = BASE + "matching: {short_names: off}\n"
+    assert load_config(write_config(text)).matching.short_names == "off"
+
+
+def test_short_names_rejects_other_values(write_config: WriteConfig) -> None:
+    with pytest.raises(
+        ConfigError, match=r"matching\.short_names: Input should be 'auto' or 'off'"
+    ):
+        load_config(write_config(BASE + "matching: {short_names: sometimes}\n"))
+
+
+def test_ignore_ips_are_networks(write_config: WriteConfig) -> None:
+    config = load_config(
+        write_config(BASE + "matching: {ignore_ips: [10.99.0.0/16, 'fd00::/8']}\n")
+    )
+    assert config.matching.ignore_ips == [ip_network("10.99.0.0/16"), ip_network("fd00::/8")]
+
+
+def test_ignore_ips_must_be_networks(write_config: WriteConfig) -> None:
+    with pytest.raises(ConfigError, match=r"matching\.ignore_ips\.1: ") as info:
+        load_config(write_config(BASE + "matching: {ignore_ips: [10.99.0.0/16, 10.0.0.0/33]}\n"))
+    assert "10.0.0.0/33" not in str(info.value)
+
+
 def test_two_systems_of_the_same_type_are_allowed(write_config: WriteConfig) -> None:
     text = """
 source: netbox
@@ -164,5 +196,7 @@ rules:
     report = run(load_config(write_config(text)))
     assert {(f.rule_id, f.asset) for f in report.gaps} == {
         ("a", "vault-01.example.net"),
+        ("a", "db-01.example.net"),
+        ("b", "db-01.example.net"),
         ("b", "vault-01.example.net"),
     }

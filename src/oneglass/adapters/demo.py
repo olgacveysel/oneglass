@@ -82,11 +82,19 @@ class DemoWazuh(Adapter):
 
 @register("demo-icinga")
 class DemoIcinga(Adapter):
-    """Stands in for Icinga2. Gaps: vault-01 is not monitored, staging-old is unknown."""
+    """Stands in for Icinga2. Gaps: vault-01 is not monitored, staging-old is unknown, and db-01's
+    address was copied from web-01, so its name and its IP point at different machines."""
+
+    ADDRESSES = {"db-01": f"192.0.2.{HOSTS['web-01']}"}
 
     def fetch(self) -> list[Record]:
         records = [
-            Record(system=self.name, native_id=f"{host}.{DOMAIN}", name=f"{host}.{DOMAIN}")
+            Record(
+                system=self.name,
+                native_id=f"{host}.{DOMAIN}",
+                name=f"{host}.{DOMAIN}",
+                ips=[self.ADDRESSES[host]] if host in self.ADDRESSES else [],
+            )
             for host in HOSTS
             if host != "vault-01"
         ]

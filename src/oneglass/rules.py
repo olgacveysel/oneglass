@@ -14,6 +14,7 @@ from .models import Finding, Record, Status
 
 if TYPE_CHECKING:
     from .engine import SystemResult
+    from .matching import Match
 
 
 def _as_str_list(value: Any) -> Any:
@@ -67,28 +68,35 @@ def applies(rule: Rule, asset: Record) -> bool:
 def evaluate_rule(rule: Rule, asset: Record, result: SystemResult) -> Finding:
     system = rule.require.system
     wanted = rule.require.state
-    records = result.by_source.get(asset.native_id, [])
+    matches = result.by_source.get(asset.native_id, [])
 
-    if any(r.state in wanted for r in records):
-        return Finding(rule_id=rule.id, status=Status.OK, system=system, asset=asset.name)
-    if records:
-        seen = ", ".join(sorted({r.state for r in records}))
+    good = [m for m in matches if m.record.state in wanted]
+    if good:
+        return Finding(
+            rule_id=rule.id,
+            status=Status.OK,
+            system=system,
+            asset=asset.name,
+            matched_by=good[0].reason,
+        )
+    if matches:
+        seen = ", ".join(sorted({m.record.state for m in matches}))
         return Finding(
             rule_id=rule.id,
             status=Status.UNHEALTHY,
             system=system,
             asset=asset.name,
             detail=f"{system} reports '{seen}', wanted: {', '.join(wanted)}",
+            matched_by=matches[0].reason,
         )
     ambiguous = result.ambiguous_for.get(asset.native_id, [])
     if ambiguous:
-        names = ", ".join(r.name for r in ambiguous)
         return Finding(
             rule_id=rule.id,
             status=Status.AMBIGUOUS,
             system=system,
             asset=asset.name,
-            detail=f"{system} record(s) [{names}] could be this asset or another; add an alias",
+            detail=ambiguous_detail(system, ambiguous),
         )
     return Finding(
         rule_id=rule.id,
@@ -97,3 +105,19 @@ def evaluate_rule(rule: Rule, asset: Record, result: SystemResult) -> Finding:
         asset=asset.name,
         detail=f"no record in {system}",
     )
+
+
+def ambiguous_detail(system: str, matches: list[Match]) -> str:
+    """Why these records could not be tied to one machine, and what to do about it."""
+    parts = [
+        f"{system} record '{m.record.name}': {m.conflict}; fix the data in one of the systems"
+        for m in matches
+        if m.conflict
+    ]
+    unclear = [m.record.name for m in matches if not m.conflict]
+    if unclear:
+        names = ", ".join(unclear)
+        parts.insert(
+            0, f"{system} record(s) [{names}] could be this asset or another; add an alias"
+        )
+    return "; ".join(parts)

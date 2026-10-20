@@ -112,5 +112,10 @@ def _print_table(findings: list[Finding], show_all: bool) -> None:
             continue
         style = STYLES[f.status]
         status = f"[{style}]{f.status.value}[/{style}]"
-        table.add_row(status, f.rule_id, f.system, f.asset, f.detail)
+        detail = f.detail
+        if f.matched_by == "short":  # weak evidence: say so
+            detail = (
+                f"{detail} (matched by short name only)" if detail else "matched by short name only"
+            )
+        table.add_row(status, f.rule_id, f.system, f.asset, detail)
     Console().print(table)

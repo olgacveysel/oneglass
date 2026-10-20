@@ -1,6 +1,7 @@
 import json
 import re
 from pathlib import Path
+from typing import Any
 
 import pytest
 from typer.testing import CliRunner
@@ -25,6 +26,7 @@ def test_demo_finds_exactly_the_planted_gaps() -> None:
         ("wazuh-agent-active", "app-02.example.net", "missing"),
         ("wazuh-agent-active", "db-02.example.net", "unhealthy"),
         ("icinga-host-exists", "vault-01.example.net", "missing"),
+        ("icinga-host-exists", "db-01.example.net", "ambiguous"),
         ("itop-ci-exists", "db-02.example.net", "missing"),
         ("orphan", "old-build-box", "orphan"),
         ("orphan", "staging-old.example.net", "orphan"),
@@ -38,7 +40,7 @@ def test_demo_counts() -> None:
     assert report.assets_checked == 7
     assert report.checks == 21
     ok = [f for f in report.findings if f.status is Status.OK]
-    assert len(ok) == 17
+    assert len(ok) == 16
 
 
 def test_orphans_are_warnings_and_other_gaps_are_errors() -> None:
@@ -47,10 +49,11 @@ def test_orphans_are_warnings_and_other_gaps_are_errors() -> None:
         (Status.OK, None),
         (Status.MISSING, Severity.ERROR),
         (Status.UNHEALTHY, Severity.ERROR),
+        (Status.AMBIGUOUS, Severity.ERROR),
         (Status.ORPHAN, Severity.WARNING),
     }
-    assert len(report.failing(Severity.ERROR)) == 4
-    assert len(report.failing(Severity.WARNING)) == 6
+    assert len(report.failing(Severity.ERROR)) == 5
+    assert len(report.failing(Severity.WARNING)) == 7
 
 
 def test_example_yaml_behaves_like_demo() -> None:
@@ -104,6 +107,7 @@ def test_unavailable_system_is_one_finding_and_the_rest_still_runs() -> None:
     assert gaps(report) == {
         ("unavailable", "", "unavailable"),
         ("icinga-host", "vault-01.example.net", "missing"),
+        ("icinga-host", "db-01.example.net", "ambiguous"),
         ("orphan", "staging-old.example.net", "orphan"),
     }
     [down] = [f for f in report.findings if f.status is Status.UNAVAILABLE]
@@ -152,10 +156,127 @@ def test_demo_source_ids_are_namespaced_by_kind() -> None:
     assert all(re.fullmatch(r"vm:\d+", r.native_id) for r in records)
 
 
+def records_config(
+    source: list[dict[str, Any]],
+    target: list[dict[str, Any]],
+    matching: dict[str, Any] | None = None,
+    applies_to: dict[str, Any] | None = None,
+) -> Config:
+    """A config whose source and wazuh return the given records, with one rule for wazuh."""
+    return Config.model_validate(
+        {
+            "source": "netbox",
+            "systems": {
+                "netbox": {"type": "test-records", "options": {"records": source}},
+                "wazuh": {"type": "test-records", "options": {"records": target}},
+            },
+            "rules": [
+                {"id": "agent", "applies_to": applies_to or {}, "require": {"system": "wazuh"}}
+            ],
+            "matching": matching or {},
+        }
+    )
+
+
+def test_ignore_ips_from_the_config_reaches_matching() -> None:
+    source = [
+        {"native_id": "vm:1", "name": "a.example.net", "ips": ["10.99.0.1"]},
+        {"native_id": "vm:2", "name": "b.example.net", "ips": ["10.0.0.2"]},
+    ]
+    target = [{"native_id": "1", "name": "agent", "ips": ["10.99.0.1", "10.0.0.2"]}]
+    assert {f.status for f in run(records_config(source, target)).findings} == {Status.AMBIGUOUS}
+    tuned = run(records_config(source, target, matching={"ignore_ips": ["10.99.0.0/16"]}))
+    assert {(f.asset, f.status) for f in tuned.findings} == {
+        ("a.example.net", Status.MISSING),
+        ("b.example.net", Status.OK),
+    }
+
+
+def test_conflicting_evidence_is_reported_as_ambiguous() -> None:
+    source = [
+        {"native_id": "vm:1", "name": "web-01.example.net", "ips": ["10.0.0.5"]},
+        {"native_id": "vm:2", "name": "db-01.example.net", "ips": ["10.0.0.6"]},
+    ]
+    target = [{"native_id": "1", "name": "web-01.example.net", "ips": ["10.0.0.6"]}]
+    report = run(records_config(source, target))
+    assert {(f.asset, f.status) for f in report.findings} == {
+        ("web-01.example.net", Status.AMBIGUOUS),
+        ("db-01.example.net", Status.AMBIGUOUS),
+    }
+    assert report.findings[0].detail == (
+        "wazuh record 'web-01.example.net': conflicting evidence: name says web-01.example.net, "
+        "ip says db-01.example.net; fix the data in one of the systems"
+    )
+
+
+def test_findings_say_how_the_record_was_matched() -> None:
+    report = run(demo_config())
+    matched_by = {(f.system, f.matched_by) for f in report.findings if f.status is Status.OK}
+    assert matched_by == {("wazuh", "ip"), ("icinga", "fqdn"), ("itop", "fqdn")}
+    assert all(f.matched_by is None for f in report.gaps if f.status is not Status.UNHEALTHY)
+    [unhealthy] = [f for f in report.findings if f.status is Status.UNHEALTHY]
+    assert unhealthy.matched_by == "ip"
+
+
+SHORT_ONLY_SOURCE = [{"native_id": "vm:1", "name": "web-01.example.net"}]
+SHORT_ONLY_TARGET = [{"native_id": "1", "name": "WEB-01"}]
+
+
+def test_short_name_matches_are_marked() -> None:
+    [finding] = run(records_config(SHORT_ONLY_SOURCE, SHORT_ONLY_TARGET)).findings
+    assert (finding.status, finding.matched_by) == (Status.OK, "short")
+
+
+def test_short_names_off_from_the_config_reaches_matching() -> None:
+    config = records_config(SHORT_ONLY_SOURCE, SHORT_ONLY_TARGET, matching={"short_names": "off"})
+    [finding] = run(config).findings
+    assert finding.status is Status.MISSING
+
+
+def test_ambiguous_records_are_reported_even_when_no_rule_needs_them() -> None:
+    source = [
+        {"native_id": "vm:1", "name": "web-01.prod.example.net", "attributes": {"role": "test"}},
+        {"native_id": "vm:2", "name": "web-01.dev.example.net", "attributes": {"role": "test"}},
+        {"native_id": "vm:3", "name": "db-01.example.net", "attributes": {"role": "prod"}},
+    ]
+    target = [{"native_id": "1", "name": "WEB-01"}, {"native_id": "2", "name": "db-01.example.net"}]
+    report = run(records_config(source, target, applies_to={"role": "prod"}))
+    [finding] = report.gaps
+    assert (finding.rule_id, finding.asset, finding.status) == (
+        "ambiguous",
+        "WEB-01",
+        Status.AMBIGUOUS,
+    )
+    assert finding.detail == (
+        "could be web-01.dev.example.net or web-01.prod.example.net; add an alias"
+    )
+    # nothing a rule checks depends on it, so like an orphan it is a warning
+    assert finding.severity is Severity.WARNING
+    assert report.failing(Severity.ERROR) == []
+
+
+def test_a_stray_duplicate_is_reported_even_when_every_machine_is_covered() -> None:
+    source = [
+        {"native_id": "vm:1", "name": "web-01.prod.example.net"},
+        {"native_id": "vm:2", "name": "web-01.dev.example.net"},
+    ]
+    target = [
+        {"native_id": "1", "name": "web-01.prod.example.net"},
+        {"native_id": "2", "name": "web-01.dev.example.net"},
+        {"native_id": "3", "name": "WEB-01"},  # an old agent nobody removed
+    ]
+    report = run(records_config(source, target))
+    assert {(f.rule_id, f.asset, f.status) for f in report.findings} == {
+        ("agent", "web-01.prod.example.net", Status.OK),
+        ("agent", "web-01.dev.example.net", Status.OK),
+        ("ambiguous", "WEB-01", Status.AMBIGUOUS),
+    }
+
+
 def test_cli_demo_exits_1_when_gaps_exist() -> None:
     result = CliRunner().invoke(app, ["check", "--demo"])
     assert result.exit_code == 1
-    assert "6 gaps" in result.output
+    assert "7 gaps" in result.output
 
 
 def test_cli_json_is_valid() -> None:
