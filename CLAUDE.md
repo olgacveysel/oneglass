@@ -31,7 +31,7 @@ step.** No database until there is a clear need (then SQLite).
 uv sync                          # .venv with Python 3.12 and the dev tools pinned in uv.lock
 uv run pytest -q                 # tests
 uv run ruff check . && uv run ruff format --check .
-uv run mypy src                  # strict
+uv run mypy src tests            # strict, tests included
 uv run oneglass check --demo     # try it with built-in demo data
 ```
 
