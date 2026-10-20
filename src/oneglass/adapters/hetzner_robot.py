@@ -83,10 +83,9 @@ class HetznerRobot(Adapter):
             raise AdapterError(
                 self.name, f"GET /server: rate limited (Robot allows {allowed}); run less often"
             )
-        raise AdapterError(
-            self.name,
-            f"GET /server: Robot refused with {code or 'an unknown error'}; check url and the webservice user",
-        )
+        refused = code or "an unknown error"
+        hint = "check url and the webservice user"
+        raise AdapterError(self.name, f"GET /server: Robot refused with {refused}; {hint}")
 
     def _record(self, server: Any) -> Record:
         if not isinstance(server, dict) or "server_number" not in server:
