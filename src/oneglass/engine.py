@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from collections import Counter
 from dataclasses import dataclass, field
 
@@ -9,9 +10,11 @@ from pydantic import BaseModel, PrivateAttr
 
 from .adapters import REGISTRY, Adapter, AdapterError
 from .config import Config, ConfigError
-from .matching import Match, Matcher
+from .matching import LABELS, Match, Matcher
 from .models import Finding, Record, Severity, Status
 from .rules import applies, evaluate_rule
+
+log = logging.getLogger(__name__)
 
 
 class RunError(Exception):
@@ -29,7 +32,8 @@ class SystemResult:
 
 
 class Report(BaseModel):
-    source_assets: int  # machines the source of truth returned
+    sources: dict[str, int]  # machines each source returned
+    source_assets: int  # machines all sources returned together
     assets_checked: int  # machines at least one rule applied to
     checks: int
     complete: bool = True  # False when a system could not be read
@@ -77,22 +81,29 @@ def build_adapters(config: Config) -> dict[str, Adapter]:
 
 def run(config: Config) -> Report:
     adapters = build_adapters(config)
-    try:
-        sources = adapters[config.source].fetch()
-    except Exception as exc:
-        raise RunError(f"source '{config.source}' could not be read: {describe(exc)}") from exc
-    _check_unique_ids(config.source, sources)
+    sources: list[Record] = []
+    per_source: dict[str, int] = {}
+    for name in config.sources:
+        try:
+            records = adapters[name].fetch()
+        except Exception as exc:  # carrying on would hide every gap of this source's machines
+            raise RunError(f"source '{name}' could not be read: {describe(exc)}") from exc
+        _check_unique_ids(name, records)
+        per_source[name] = len(records)
+        sources += [_as_source(name, record) for record in records]
     matcher = Matcher(
         sources,
         config.aliases,
         ignore_ips=config.matching.ignore_ips,
         short_names=config.matching.short_names == "auto",
     )
+    names = {source.native_id: source.name for source in sources}
+    _warn_about_machines_in_two_sources(matcher, names)
 
     results: dict[str, SystemResult] = {}
     failed: dict[str, Exception] = {}
     for name, adapter in adapters.items():
-        if name == config.source:
+        if name in per_source:
             continue
         try:
             records = adapter.fetch()
@@ -144,13 +155,13 @@ def run(config: Config) -> Report:
             )
 
     # Every ambiguous record is reported, even one no rule finding mentions (a stray duplicate)
-    names = {source.native_id: source.name for source in sources}
     for system, result in results.items():
         for match in result.ambiguous:
             if not any((system, candidate) in explained for candidate in match.candidates):
                 findings.append(_unexplained_ambiguity(system, match, names))
 
     report = Report(
+        sources=per_source,
         source_assets=len(sources),
         assets_checked=len(checked),
         checks=checks,
@@ -168,8 +179,44 @@ def why_empty(config: Config, report: Report) -> str | None:
     if not config.rules:
         return "the config has no rules"
     if not report.source_assets:
-        return f"source '{config.source}' returned no machines"
+        if len(config.sources) == 1:
+            return f"source '{config.sources[0]}' returned no machines"
+        return f"sources {', '.join(config.sources)} returned no machines"
     return "no machine matched the applies_to of any rule"
+
+
+def _as_source(system: str, record: Record) -> Record:
+    """A source record as the engine uses it: its id prefixed with its system, so `server:42`
+    from two Hetzner projects stays two machines, and the system as an attribute for rules."""
+    return record.model_copy(
+        update={
+            "native_id": f"{system}/{record.native_id}",
+            "attributes": {**record.attributes, "source_system": system},
+        }
+    )
+
+
+def _warn_about_machines_in_two_sources(matcher: Matcher, names: dict[str, str]) -> None:
+    """Two sources that list one machine (an XCP-ng host that is also a Hetzner Robot server)
+    make every system ambiguous about it. Values shared within one source (VIPs) are normal."""
+    pairs: dict[tuple[str, str], str] = {}
+    for (kind, value), ids in sorted(matcher.shared.items()):
+        for first in sorted(ids):
+            for second in sorted(ids):
+                if first < second and first.split("/")[0] != second.split("/")[0]:
+                    pairs.setdefault((first, second), f"{LABELS[kind]} {value}")
+    for (first, second), shared in list(pairs.items())[:10]:
+        log.warning(
+            "the same machine in two sources? %s '%s' and %s '%s' share %s; list it in one "
+            "source only, or every system is ambiguous about it",
+            first.split("/")[0],
+            names[first],
+            second.split("/")[0],
+            names[second],
+            shared,
+        )
+    if len(pairs) > 10:
+        log.warning("... and %d more machines that two sources seem to share", len(pairs) - 10)
 
 
 def _check_unique_ids(system: str, sources: list[Record]) -> None:

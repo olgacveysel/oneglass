@@ -37,8 +37,9 @@ host-audit tool (for example Nöbet) as just another system.
 - Differing UUIDs are now a conflict. Some tools report SMBIOS UUIDs with the first three groups
   byte-swapped (seen with VMware); hypervisor adapters must normalize byte order. Verify per
   system before relying on UUIDs.
-- Only one system can be the source of truth. A fleet spread over several systems (Hetzner Cloud
-  projects and Hetzner Robot, say) cannot yet be the source together.
+- A machine listed by two sources (an XCP-ng host that is also a Hetzner Robot server) is
+  ambiguous in every system. The engine warns; merging such duplicates is not supported yet, so
+  list each machine in one source only.
 - Hetzner reports IPv6 only as /64 networks, so IPv6 is not used to match Hetzner servers.
 - Hetzner documents no read-only Robot webservice user: the password Oneglass needs could change
   servers. Oneglass only sends GET requests; keep the password where only it can read it.

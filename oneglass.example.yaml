@@ -4,7 +4,8 @@
 # Secrets never go in this file. Real adapters read them from environment variables or files,
 # for example `token_env: HCLOUD_TOKEN` (read-only API tokens wherever the system offers them).
 
-source: netbox            # the system that says which machines should exist
+source: netbox            # the system that says which machines exist or should exist
+# or several together, e.g. every VM platform:  source: [harvester, xcpng, hcloud, robot]
 
 systems:
   netbox: {type: demo-source}      # real: type: netbox (planned)
