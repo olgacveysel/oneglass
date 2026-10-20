@@ -10,8 +10,9 @@
 > [docs/ROADMAP.md](docs/ROADMAP.md).
 
 Every new server has to be added to a handful of tools: your inventory (NetBox, a CMDB), monitoring,
-a SIEM or EDR, backups. It is easy to miss one, and nothing tells you. Oneglass treats one system as
-the source of truth, asks every other system what it knows, and shows you the gaps:
+a SIEM or EDR, backups. It is easy to miss one, and nothing tells you. Oneglass treats one system, or
+several together (say all your VM platforms), as the source of truth: the machines that exist or
+should exist. It asks every other system what it knows, and shows you the gaps:
 
 - **missing**: the machine is not in that system at all
 - **unhealthy**: it is there, but not in an acceptable state (for example a Wazuh agent that is disconnected)

@@ -2,8 +2,9 @@
 
 ## What this is
 
-Oneglass shows what is covered and what is missing across a team's infrastructure tools. One system
-(for example NetBox) is the **source of truth**: the list of machines that should exist. Oneglass
+Oneglass shows what is covered and what is missing across a team's infrastructure tools. One system,
+or several together (for example NetBox, or every VM platform: Harvester, XCP-ng, Hetzner), is
+the **source of truth**: the list of machines that exist or should exist. Oneglass
 reads every other system (Wazuh, Icinga2, iTop, a hypervisor, backups) and reports gaps:
 **missing**, **unhealthy**, **ambiguous**, **orphan**. Audience: sysadmins and small ops teams who run
 open-source and self-hosted stacks. It must be easy to try, easy to trust, easy to extend.
@@ -113,8 +114,11 @@ docs/ROADMAP.md  milestones
   `aliases` map odd names to the name the source uses; `matching` sets `short_names` and
   `ignore_ips`.
 - **Rule**: for every source asset where `applies_to` matches (values compare case-insensitively),
-  the system in `require.system` must have a record whose state is in `require.state` (default
-  `["present"]`).
+  the system in `require.system` must have a record whose state is in `require.state`. The
+  default, `present`, accepts a record in any state; `state: up` asks for that state.
+- **Several sources**: `source: [harvester, xcpng, hcloud]` makes them one list. Source ids are
+  prefixed with their system inside the engine, and every source machine has the attribute
+  `source_system`. A machine listed by two sources is ambiguous everywhere, so the engine warns.
 - **Finding**: `ok`, `missing`, `unhealthy`, `ambiguous`, `orphan` (a system knows something the
   source does not), or `unavailable` (the system could not be read). Each gap has a `severity`;
   findings that rest on a match say how in `matched_by` (`short` is weak evidence).
