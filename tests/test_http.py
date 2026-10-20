@@ -207,8 +207,8 @@ def test_an_answer_without_the_list_is_a_clear_error(mock: respx.MockRouter) -> 
 @pytest.mark.parametrize(
     ("status", "reason"),
     [
-        (401, "HTTP 401 from GET /api/x/: check the token and what it may read"),
-        (403, "HTTP 403 from GET /api/x/: check the token and what it may read"),
+        (401, "HTTP 401 from GET /api/x/: check the token"),
+        (403, "HTTP 403 from GET /api/x/: check what the token may read"),
         (404, "HTTP 404 from GET /api/x/: check url, and that this API version has that path"),
         (429, "HTTP 429 from GET /api/x/: rate limited; run less often, or try again later"),
         (500, "HTTP 500 from GET /api/x/"),
@@ -251,6 +251,34 @@ def test_a_tls_failure_suggests_ca_file(mock: respx.MockRouter) -> None:
     assert reason == (
         f"the TLS certificate of {BASE} could not be verified; set ca_file to your CA bundle"
     )
+
+
+def test_a_certificate_for_another_name_says_so(mock: respx.MockRouter) -> None:
+    # Icinga's certificates name the node, not its IP: connecting by IP fails like this
+    failure = httpx.ConnectError(
+        "[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: IP address mismatch, "
+        "certificate is not valid for '192.0.2.5'. (_ssl.c:1000)"
+    )
+    mock.get("/api/x/").mock(side_effect=failure)
+    with api() as client:
+        reason = error_of(lambda: client.get("/api/x/"))
+    assert reason == (
+        f"the TLS certificate of {BASE} is made out to another name; "
+        "use the name in the certificate in url"
+    )
+
+
+@pytest.mark.parametrize(
+    ("status", "reason"),
+    [(401, "check the username and password"), (403, "check what the user may read")],
+)
+def test_basic_auth_hints(mock: respx.MockRouter, status: int, reason: str) -> None:
+    mock.get("/api/x/").respond(status)
+    login = ("monitor", SecretStr("pw"))
+    with Api("netbox", options(token_env=None), basic=login) as client:
+        assert (
+            error_of(lambda: client.get("/api/x/")) == f"HTTP {status} from GET /api/x/: {reason}"
+        )
 
 
 def test_a_refused_connection_names_the_server(mock: respx.MockRouter) -> None:
@@ -407,8 +435,7 @@ def test_an_adapter_error_makes_only_that_system_unavailable(mock: respx.MockRou
     [finding] = run(inventory_config()).findings
     assert finding.status is Status.UNAVAILABLE
     assert finding.detail == (
-        "could not read inventory: HTTP 401 from GET /api/vms/: check the token and what it may "
-        "read; skipped rules: r"
+        "could not read inventory: HTTP 401 from GET /api/vms/: check the token; skipped rules: r"
     )
 
 

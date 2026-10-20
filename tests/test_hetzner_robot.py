@@ -115,7 +115,7 @@ def test_the_password_can_come_from_a_file(tmp_path: Path, mock: respx.MockRoute
     [
         ({"password_env": None}, "set password_env or password_file"),
         ({"password_file": "/run/secrets/robot"}, "set password_env or password_file"),
-        ({"token_env": "X"}, "Robot signs in with username and password_env or password_file"),
+        ({"token_env": "X"}, "signs in with username and password_env or password_file"),
         ({"username": None}, "username: Input should be a valid string"),
     ],
 )

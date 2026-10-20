@@ -1,0 +1,53 @@
+{
+  "results": [
+    {
+      "attrs": {
+        "name": "web-01.example.net", "display_name": "web-01.example.net",
+        "address": "192.0.2.11", "address6": "", "groups": ["linux-servers"],
+        "state": 0.0, "last_check": 1792555200.42, "last_reachable": true,
+        "downtime_depth": 0.0, "acknowledgement": 0.0
+      },
+      "joins": {}, "meta": {}, "name": "web-01.example.net", "type": "Host"
+    },
+    {
+      "attrs": {
+        "name": "db-01", "display_name": "DB primary",
+        "address": "db-01.example.net", "address6": "2001:db8::21", "groups": ["linux-servers", "mysql"],
+        "state": 1.0, "last_check": 1792555180.07, "last_reachable": true,
+        "downtime_depth": 1.0, "acknowledgement": 0.0
+      },
+      "joins": {}, "meta": {}, "name": "db-01", "type": "Host"
+    },
+    {
+      "attrs": {
+        "name": "app-03.example.net", "display_name": "app-03.example.net",
+        "address": "192.0.2.33", "address6": "", "groups": ["linux-servers"],
+        "state": 1.0, "last_check": -1.0, "last_reachable": true,
+        "downtime_depth": 0.0, "acknowledgement": 0.0
+      },
+      "joins": {}, "meta": {}, "name": "app-03.example.net", "type": "Host"
+    },
+    {
+      "attrs": {
+        "name": "backend-02.example.net", "display_name": "backend-02.example.net",
+        "address": "192.0.2.42", "address6": "", "groups": ["linux-servers"],
+        "state": 1.0, "last_check": 1792555150.91, "last_reachable": false,
+        "downtime_depth": 0.0, "acknowledgement": 1.0
+      },
+      "joins": {}, "meta": {}, "name": "backend-02.example.net", "type": "Host"
+    },
+    {
+      "attrs": {
+        "name": "www.example.net", "display_name": "Company website",
+        "address": "www.example.net", "address6": "", "groups": ["websites"],
+        "state": 0.0, "last_check": 1792555190.0, "last_reachable": true,
+        "downtime_depth": 0.0, "acknowledgement": 0.0
+      },
+      "joins": {}, "meta": {}, "name": "www.example.net", "type": "Host"
+    },
+    {
+      "attrs": {"name": "bare-host", "state": 0.0, "last_check": 1792555100.0},
+      "joins": {}, "meta": {}, "name": "bare-host", "type": "Host"
+    }
+  ]
+}

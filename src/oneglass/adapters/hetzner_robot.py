@@ -26,29 +26,15 @@ Each server becomes a Record:
 
 from __future__ import annotations
 
-from pathlib import Path
 from typing import Any
 
-from pydantic import model_validator
-
 from ..models import AttrValue, Record
-from .base import Adapter, AdapterError, parse_options, read_secret, register
-from .http import Api, HttpOptions
+from .base import Adapter, AdapterError, parse_options, register
+from .http import Api, BasicAuthOptions
 
 
-class HetznerRobotOptions(HttpOptions):
+class HetznerRobotOptions(BasicAuthOptions):
     url: str = "https://robot-ws.your-server.de"
-    username: str
-    password_env: str | None = None
-    password_file: Path | None = None
-
-    @model_validator(mode="after")
-    def _password_not_token(self) -> HetznerRobotOptions:
-        if self.token_env is not None or self.token_file is not None:
-            raise ValueError("Robot signs in with username and password_env or password_file")
-        if (self.password_env is None) == (self.password_file is None):
-            raise ValueError("set password_env or password_file (one of them)")
-        return self
 
 
 @register("hetzner-robot")
@@ -58,11 +44,7 @@ class HetznerRobot(Adapter):
         self.settings = parse_options(name, HetznerRobotOptions, options)
 
     def fetch(self) -> list[Record]:
-        settings = self.settings
-        password = read_secret(self.name, "password", settings.password_env, settings.password_file)
-        if password is None:  # the options make sure one is set
-            raise AdapterError(self.name, "set password_env or password_file")
-        with Api(self.name, settings, basic=(settings.username, password)) as api:
+        with Api(self.name, self.settings, basic=self.settings.login(self.name)) as api:
             # Robot answers "no servers" with 404 and a rate limit with 403: read those ourselves
             answer = api.get("/server", accept={403, 404})
         if isinstance(answer, dict) and isinstance(answer.get("error"), dict):

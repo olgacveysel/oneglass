@@ -83,6 +83,29 @@ class HttpOptions(BaseModel):
         return self
 
 
+class BasicAuthOptions(HttpOptions):
+    """HttpOptions for systems that sign in with a user name and a password (Icinga, Robot)."""
+
+    username: str
+    password_env: str | None = None
+    password_file: Path | None = None
+
+    @model_validator(mode="after")
+    def _password_not_token(self) -> BasicAuthOptions:
+        if self.token_env is not None or self.token_file is not None:
+            raise ValueError("this system signs in with username and password_env or password_file")
+        if (self.password_env is None) == (self.password_file is None):
+            raise ValueError("set password_env or password_file (one of them)")
+        return self
+
+    def login(self, system: str) -> tuple[str, SecretStr]:
+        """The user name and the password, for Api(basic=...). Call it from fetch()."""
+        password = read_secret(system, "password", self.password_env, self.password_file)
+        if password is None:  # the validator makes sure that one of the two is set
+            raise AdapterError(system, "set password_env or password_file")
+        return self.username, password
+
+
 class Api:
     """A read-only HTTP client for one system; use it as a context manager. Every failure is an
     AdapterError that names the system, says what to check, and never holds a secret."""
@@ -99,7 +122,7 @@ class Api:
         self.timeout = options.timeout
         self._base = str(httpx.URL(options.url).copy_with(query=None, fragment=None))
         self._secrets: list[str] = []  # revealed for a header: masked in every error message
-        self._login_hint = "check the token and what it may read"
+        self._hints = {401: "check the token", 403: "check what the token may read"}
         headers = {"Accept": "application/json"}
         token = read_secret(system, "token", options.token_env, options.token_file)
         if token is not None:
@@ -107,7 +130,10 @@ class Api:
         auth = None
         if basic is not None:
             auth = httpx.BasicAuth(basic[0], self._reveal(basic[1]))
-            self._login_hint = "check the username and password"
+            self._hints = {
+                401: "check the username and password",
+                403: "check what the user may read",
+            }
         if httpx.URL(options.url).scheme == "http" and (token is not None or basic is not None):
             secret = "password" if basic is not None else "token"
             log.warning("%s: url is http://, so the %s travels unencrypted", system, secret)
@@ -215,6 +241,11 @@ class Api:
                 f"no answer to {where} within {self.timeout:g}s; check url, or raise timeout"
             ) from exc
         except httpx.ConnectError as exc:
+            if "mismatch, certificate is not valid for" in str(exc):
+                raise self._error(
+                    f"the TLS certificate of {self._base} is made out to another name; "
+                    "use the name in the certificate in url"
+                ) from exc
             if "CERTIFICATE_VERIFY_FAILED" in str(exc):
                 raise self._error(
                     f"the TLS certificate of {self._base} could not be verified; "
@@ -235,7 +266,7 @@ class Api:
                 "set url to where it redirects to"
             )
         if status in (401, 403):
-            raise self._error(f"HTTP {status} from {where}: {self._login_hint}")
+            raise self._error(f"HTTP {status} from {where}: {self._hints[status]}")
         if status == 404:
             raise self._error(
                 f"HTTP 404 from {where}: check url, and that this API version has that path"

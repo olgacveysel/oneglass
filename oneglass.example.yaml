@@ -10,7 +10,7 @@ source: netbox            # the system that says which machines exist or should 
 systems:
   netbox: {type: demo-source}      # real: type: netbox (planned)
   wazuh:  {type: demo-wazuh}       # real: type: wazuh (planned)
-  icinga: {type: demo-icinga}      # real: type: icinga2 (planned)
+  icinga: {type: demo-icinga}      # real: type: icinga2, see below
   itop:   {type: demo-itop}        # real: type: itop (planned)
 
   # Hetzner, as a system to check, or as the source of truth (set `source:` to its name).
@@ -20,6 +20,17 @@ systems:
   # robot:                         # dedicated servers
   #   type: hetzner-robot
   #   options: {username: "#ws+XXXXXXXX", password_file: /run/secrets/hetzner-robot}
+
+  # Icinga 2, with a read-only ApiUser (permissions = [ "objects/query/Host" ]). Use the node name
+  # in url: Icinga's certificates name the node, not its IP.
+  # icinga:
+  #   type: icinga2
+  #   options:
+  #     url: https://icinga-master.example.net:5665
+  #     ca_file: /etc/oneglass/icinga-ca.crt      # from /var/lib/icinga2/certs/ca.crt
+  #     username: oneglass
+  #     password_env: ICINGA_PASSWORD
+  #     groups: [linux-servers]                  # only machines, not website or switch checks
 
 # Optional: map odd names in other systems to the name the source uses
 aliases: {}
