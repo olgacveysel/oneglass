@@ -3,6 +3,7 @@ environment or from files (see CLAUDE.md)."""
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Any, Literal
 
@@ -13,7 +14,6 @@ from pydantic import (
     Field,
     IPvAnyNetwork,
     ValidationError,
-    field_validator,
     model_validator,
 )
 
@@ -91,11 +91,6 @@ class MatchingConfig(BaseModel):
     # the built-in list: loopback, link-local, multicast and Docker's default bridge 172.17.0.0/16.
     ignore_ips: list[IPvAnyNetwork] = Field(default_factory=list)
 
-    @field_validator("short_names", mode="before")
-    @classmethod
-    def _bare_off(cls, value: Any) -> Any:
-        return "off" if value is False else value  # YAML 1.1 reads a bare `off` as false
-
 
 class Config(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -130,10 +125,42 @@ class Config(BaseModel):
         return self
 
 
+class ConfigLoader(yaml.SafeLoader):
+    """YAML without the YAML 1.1 surprises. Only true and false are booleans; yes, off, 010,
+    1:30, 52:54:00:12:34:56 or 2026-10-20 stay text instead of turning into a boolean, an octal or
+    base-60 number, or a date. Plain integers and decimals are still numbers."""
+
+
+# Start from the safe loader's rules without its booleans, numbers and dates, then add strict ones.
+_SURPRISING = {
+    "tag:yaml.org,2002:bool",
+    "tag:yaml.org,2002:int",
+    "tag:yaml.org,2002:float",
+    "tag:yaml.org,2002:timestamp",
+}
+ConfigLoader.yaml_implicit_resolvers = {
+    first: [(tag, regexp) for tag, regexp in resolvers if tag not in _SURPRISING]
+    for first, resolvers in yaml.SafeLoader.yaml_implicit_resolvers.items()
+}
+ConfigLoader.add_implicit_resolver(
+    "tag:yaml.org,2002:bool", re.compile(r"^(?:true|false)$"), list("tf")
+)
+ConfigLoader.add_implicit_resolver(
+    "tag:yaml.org,2002:int", re.compile(r"^[-+]?(?:0|[1-9][0-9]*)$"), list("-+0123456789")
+)
+ConfigLoader.add_implicit_resolver(
+    "tag:yaml.org,2002:float", re.compile(r"^[-+]?[0-9]+\.[0-9]+$"), list("-+0123456789")
+)
+
+
+def parse_yaml(text: str) -> Any:
+    return yaml.load(text, Loader=ConfigLoader)
+
+
 def load_config(path: Path) -> Config:
     try:
         # always UTF-8, whatever the platform's code page; PyYAML skips a byte order mark
-        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        data = parse_yaml(path.read_text(encoding="utf-8"))
     except OSError as exc:
         raise ConfigError(f"cannot read {path}: {exc}") from exc
     except UnicodeDecodeError as exc:
@@ -145,7 +172,7 @@ def load_config(path: Path) -> Config:
     try:
         return Config.model_validate(data)
     except ValidationError as exc:
-        raise ConfigError(f"invalid config {path}:\n{_describe(exc)}") from exc
+        raise ConfigError(f"invalid config {path}:\n{describe_errors(exc)}") from exc
 
 
 def _yaml_problem(exc: yaml.YAMLError) -> str:
@@ -156,7 +183,7 @@ def _yaml_problem(exc: yaml.YAMLError) -> str:
     return "not valid YAML"
 
 
-def _describe(exc: ValidationError) -> str:
+def describe_errors(exc: ValidationError) -> str:
     """One line per problem: where and what. Never the value, which could be a secret."""
     lines = []
     for error in exc.errors(include_url=False, include_context=False, include_input=False):

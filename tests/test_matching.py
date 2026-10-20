@@ -5,7 +5,7 @@ from oneglass.models import Record
 
 
 def rec(system: str, native_id: str, name: str, **kw: object) -> Record:
-    return Record(system=system, native_id=native_id, name=name, **kw)  # type: ignore[arg-type]
+    return Record(system=system, native_id=native_id, name=name, **kw)
 
 
 def test_mac_normalization() -> None:

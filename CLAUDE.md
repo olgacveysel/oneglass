@@ -23,33 +23,77 @@ open-source and self-hosted stacks. It must be easy to try, easy to trust, easy 
 
 ## Stack and commands
 
-Python 3.12. Typer (CLI), pydantic v2 (models and config), httpx (HTTP), PyYAML. Later: Textual (TUI),
-FastAPI + Jinja2 + HTMX (web view), prometheus_client (metrics). **No React, no JavaScript build
-step.** No database until there is a clear need (then SQLite).
+Python 3.12. Typer (CLI), pydantic v2 (models and config), httpx (HTTP), PyYAML, rich (tables).
+Later: Textual (TUI), FastAPI + Jinja2 + HTMX (web view), prometheus_client (metrics). **No React,
+no JavaScript build step.** No database until there is a clear need (then SQLite).
+
+[uv](https://docs.astral.sh/uv/) manages Python 3.12 and the tools; `uv.lock` pins every version
+and CI uses the same lock. Install uv once:
+
+- Windows: `winget install --id astral-sh.uv -e --source winget` (then open a new terminal)
+- Linux/macOS: `curl -LsSf https://astral.sh/uv/install.sh | sh` (or your package manager)
+
+The commands are the same on Windows (PowerShell), Linux and macOS:
 
 ```bash
-python -m venv .venv && . .venv/bin/activate
-pip install -e ".[dev]"
-pytest -q              # tests
-ruff check . && ruff format --check .
-mypy src               # strict
-oneglass check --demo  # try it with built-in demo data
+uv sync                          # .venv with Python 3.12 and the dev tools pinned in uv.lock
+uv run pytest -q                 # tests
+uv run ruff check .              # lint
+uv run ruff format --check .     # formatting
+uv run mypy src tests            # strict, tests included
+uv run oneglass check --demo     # try it with built-in demo data
 ```
 
 All four checks (pytest, ruff check, ruff format, mypy) must pass before any change is finished.
+After changing dependencies in `pyproject.toml`, run `uv lock` and commit `uv.lock`; CI runs
+`uv sync --locked` and fails on a stale lock.
+
+Without uv, versions come from PyPI instead of the lock, and `--group` needs pip 25.1 or later:
+
+```bash
+# Linux/macOS
+python3.12 -m venv .venv
+.venv/bin/python -m pip install -U pip
+.venv/bin/python -m pip install -e . --group dev
+# Windows PowerShell
+py -3.12 -m venv .venv
+.venv\Scripts\python -m pip install -U pip
+.venv\Scripts\python -m pip install -e . --group dev
+```
+
+Then run the tools from the venv, e.g. `.venv/bin/pytest -q` (Windows: `.venv\Scripts\pytest -q`).
+
+## Exit codes and severity
+
+`oneglass check` is meant for cron and CI, so the exit code is part of the interface:
+
+| Exit | Meaning |
+|------|---------|
+| 0 | no finding at or above `--fail-on` (default `error`) |
+| 1 | gaps: at least one finding at or above `--fail-on` |
+| 2 | the run could not complete: bad config, a system could not be read (`unavailable`; the rest is still reported), nothing was checked (override: `--allow-empty`), or an unexpected error |
+
+Errors print one line on stderr naming the system; `--debug` adds tracebacks. Every gap has a
+severity:
+
+- **error**: `missing`, `unhealthy`, `unavailable`, and `ambiguous` when a rule depends on it.
+- **warning**: `orphan`, and an `ambiguous` record that no rule depends on (rule id `ambiguous`).
+  These fail the run only with `--fail-on warning`; orphans are often test hosts, and failing cron
+  on them trains people to ignore the tool.
 
 ## Layout
 
 ```
 src/oneglass/
-  models.py      Record, Finding, Status        (small and boring; everything depends on it)
+  models.py      Record, Finding, Status, Severity  (small and boring; everything depends on it)
   matching.py    Matcher: which record is the same machine as a source asset
   rules.py       Rule, Requirement, applies(), evaluate_rule()
-  config.py      Config, load_config()
+  config.py      Config, load_config(), the strict YAML loader, secret checks
   engine.py      run(): fetch, match, evaluate -> Report
-  cli.py         Typer commands (exit 0 = no gaps, 1 = gaps, 2 = error)
+  cli.py         Typer commands (exit codes: see above)
   adapters/
-    base.py      Adapter (abstract), REGISTRY, @register
+    base.py      Adapter (abstract), REGISTRY, @register, AdapterError, parse_options, read_secret
+    http.py      HttpOptions and Api: the read-only HTTP client every HTTP adapter uses
     demo.py      demo adapters with made-up data and planted gaps
 tests/           pytest; mirror the module names
 docs/ROADMAP.md  milestones
@@ -68,18 +112,26 @@ docs/ROADMAP.md  milestones
   apart (loopback, placeholders, anything several source machines share) are ignored. Config
   `aliases` map odd names to the name the source uses; `matching` sets `short_names` and
   `ignore_ips`.
-- **Rule**: for every source asset where `applies_to` matches, the system in `require.system` must
-  have a record whose state is in `require.state` (default `["present"]`).
-- **Finding**: `ok`, `missing`, `unhealthy`, `ambiguous`, or `orphan` (a system knows something the
-  source does not).
+- **Rule**: for every source asset where `applies_to` matches (values compare case-insensitively),
+  the system in `require.system` must have a record whose state is in `require.state` (default
+  `["present"]`).
+- **Finding**: `ok`, `missing`, `unhealthy`, `ambiguous`, `orphan` (a system knows something the
+  source does not), or `unavailable` (the system could not be read). Each gap has a `severity`;
+  findings that rest on a match say how in `matched_by` (`short` is weak evidence).
+- **Config YAML**: only lowercase `true`/`false` are booleans and only plain integers and decimals
+  are numbers; `yes`, `off`, `010`, `52:54:00:12:34:56` or `2026-10-20` stay text.
 
 ## Adding an adapter (checklist)
 
 1. New file `src/oneglass/adapters/<name>.py`, about 100 to 150 lines. One class, `@register("<type>")`.
 2. `fetch()` returns `list[Record]`, read-only. Fill as many identity fields as the system offers.
-3. Page through large results. Set timeouts. Raise a clear error with the system name on failure.
-4. Credentials from `options` (`token_env` / `token_file`); document every option in a module
-   docstring.
+   A source adapter gives every record a unique `native_id`, prefixed by kind: `vm:5`, `device:5`.
+3. HTTP APIs: use `adapters/http.py` (its docstring has a complete example), not httpx directly.
+   Extend `HttpOptions` with the adapter's own options and check them in `__init__` with
+   `parse_options`; create the `Api` in `fetch()`. It brings timeouts, TLS, paging (`follow_next`,
+   `by_offset`), credentials and safe errors. Anything else that fails: raise `AdapterError`.
+4. Credentials only from `token_env` / `token_file` (other secrets: `<name>_env` / `<name>_file`
+   with `read_secret`, called from `fetch()`); document every option in the module docstring.
 5. Tests with `respx` using realistic sample responses saved under `tests/fixtures/<name>/`. Cover:
    normal case, empty result, pagination, auth failure, a record with missing fields.
 6. Import the module in `adapters/__init__.py` so it registers.

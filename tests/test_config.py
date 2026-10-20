@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from oneglass.config import ConfigError, load_config
+from oneglass.config import ConfigError, load_config, parse_yaml
 from oneglass.engine import run
 
 WriteConfig = Callable[[str], Path]
@@ -157,7 +157,7 @@ def test_short_names_default_to_auto(write_config: WriteConfig) -> None:
 
 
 def test_short_names_off_survives_yaml(write_config: WriteConfig) -> None:
-    # YAML 1.1 reads a bare `off` as false
+    # a bare `off` is text (YAML 1.1 would read it as false)
     text = BASE + "matching: {short_names: off}\n"
     assert load_config(write_config(text)).matching.short_names == "off"
 
@@ -180,6 +180,36 @@ def test_ignore_ips_must_be_networks(write_config: WriteConfig) -> None:
     with pytest.raises(ConfigError, match=r"matching\.ignore_ips\.1: ") as info:
         load_config(write_config(BASE + "matching: {ignore_ips: [10.99.0.0/16, 10.0.0.0/33]}\n"))
     assert "10.0.0.0/33" not in str(info.value)
+
+
+@pytest.mark.parametrize(
+    ("text", "value"),
+    [
+        # YAML 1.1 would turn all of these into something else; they must stay text
+        ("yes", "yes"),
+        ("No", "No"),
+        ("on", "on"),
+        ("OFF", "OFF"),
+        ("True", "True"),
+        ("FALSE", "FALSE"),
+        ("52:54:00:12:34:56", "52:54:00:12:34:56"),  # base 60: 41135085296
+        ("1:30", "1:30"),  # base 60: 90
+        ("010", "010"),  # octal: 8
+        ("2026-10-20", "2026-10-20"),  # a date object
+        # these keep their plain meaning
+        ("true", True),
+        ("false", False),
+        ("30", 30),
+        ("-5", -5),
+        ("0", 0),
+        ("2.5", 2.5),
+        ("~", None),
+        ("null", None),
+        ("'yes'", "yes"),
+    ],
+)
+def test_yaml_values_mean_what_they_look_like(text: str, value: object) -> None:
+    assert parse_yaml(f"x: {text}") == {"x": value}
 
 
 def test_two_systems_of_the_same_type_are_allowed(write_config: WriteConfig) -> None:

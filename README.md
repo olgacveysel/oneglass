@@ -21,10 +21,12 @@ Oneglass is **read-only**. It never changes anything in the systems it reads.
 
 ## Try it (no real systems needed)
 
+With [uv](https://docs.astral.sh/uv/) installed (Windows: `winget install --id astral-sh.uv -e`),
+the same two commands work on Windows, Linux and macOS:
+
 ```bash
-python -m venv .venv && . .venv/bin/activate
-pip install -e ".[dev]"
-oneglass check --demo
+uv sync
+uv run oneglass check --demo
 ```
 
 The demo uses made-up machines with deliberate gaps. `oneglass check --config oneglass.example.yaml`

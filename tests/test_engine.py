@@ -10,13 +10,13 @@ from oneglass.adapters import REGISTRY
 from oneglass.adapters.demo import demo_config
 from oneglass.cli import app
 from oneglass.config import Config, ConfigError, load_config
-from oneglass.engine import RunError, run
+from oneglass.engine import Report, RunError, run
 from oneglass.models import Severity, Status
 
 EXAMPLE = Path(__file__).parent.parent / "oneglass.example.yaml"
 
 
-def gaps(report) -> set[tuple[str, str, str]]:  # type: ignore[no-untyped-def]
+def gaps(report: Report) -> set[tuple[str, str, str]]:
     return {(f.rule_id, f.asset, f.status.value) for f in report.gaps}
 
 

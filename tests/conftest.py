@@ -18,7 +18,7 @@ class Broken(Adapter):
 
 
 class BadOptions(Adapter):
-    """An adapter that rejects its options when it is created, e.g. an unset token_env."""
+    """An adapter that rejects its options when it is created, without parse_options."""
 
     def __init__(self, name: str, options: dict[str, Any]) -> None:
         super().__init__(name, options)

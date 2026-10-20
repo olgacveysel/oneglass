@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import logging
 import traceback
 from pathlib import Path
 from typing import Annotated, NoReturn
@@ -22,6 +23,16 @@ app = typer.Typer(
     no_args_is_help=True,
     pretty_exceptions_show_locals=False,  # locals can hold tokens
 )
+
+
+class _Stderr(logging.Handler):
+    """Shows what adapters warn about (e.g. TLS verification off) as `warning: ...` on stderr."""
+
+    def emit(self, record: logging.LogRecord) -> None:
+        typer.echo(f"{record.levelname.lower()}: {record.getMessage()}", err=True)
+
+
+logging.getLogger("oneglass").addHandler(_Stderr(logging.WARNING))
 
 STYLES = {
     Status.OK: "green",
