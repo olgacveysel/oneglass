@@ -1,0 +1,51 @@
+{
+  "servers": [
+    {
+      "id": 42,
+      "name": "web-01.example.net",
+      "status": "running",
+      "created": "2026-03-02T09:14:00Z",
+      "public_net": {
+        "ipv4": {"id": 1001, "ip": "203.0.113.11", "blocked": false, "dns_ptr": "web-01.example.net"},
+        "ipv6": {"id": 2001, "ip": "2001:db8:11::/64", "blocked": false, "dns_ptr": []},
+        "floating_ips": [],
+        "firewalls": [{"id": 38, "status": "applied"}]
+      },
+      "private_net": [
+        {"network": 4711, "ip": "10.0.0.11", "alias_ips": ["10.0.0.111"], "mac_address": "86:00:ff:2a:7d:11"}
+      ],
+      "server_type": {"id": 104, "name": "cpx22", "cores": 3, "memory": 4.0, "disk": 80, "architecture": "x86"},
+      "location": {"id": 1, "name": "fsn1", "city": "Falkenstein", "country": "DE", "network_zone": "eu-central"},
+      "image": {"id": 161547269, "name": "ubuntu-24.04"},
+      "labels": {"env": "prod", "role": "web"},
+      "volumes": [],
+      "load_balancers": [],
+      "placement_group": null,
+      "primary_disk_size": 80
+    },
+    {
+      "id": 43,
+      "name": "db-01",
+      "status": "off",
+      "created": "2026-03-02T09:20:00Z",
+      "public_net": {
+        "ipv4": {"id": 1002, "ip": "203.0.113.21", "blocked": false, "dns_ptr": "static.21.113.0.203.clients.your-server.de"},
+        "ipv6": {"id": 2002, "ip": "2001:db8:21::/64", "blocked": false, "dns_ptr": []},
+        "floating_ips": [],
+        "firewalls": []
+      },
+      "private_net": [],
+      "server_type": {"id": 105, "name": "cpx32", "cores": 4, "memory": 8.0, "disk": 160, "architecture": "x86"},
+      "location": {"id": 2, "name": "nbg1", "city": "Nuremberg", "country": "DE", "network_zone": "eu-central"},
+      "image": {"id": 161547269, "name": "ubuntu-24.04"},
+      "labels": {"env": "prod", "role": "db"},
+      "volumes": [],
+      "load_balancers": [],
+      "placement_group": null,
+      "primary_disk_size": 160
+    }
+  ],
+  "meta": {
+    "pagination": {"page": 1, "per_page": 50, "previous_page": null, "next_page": 2, "last_page": 2, "total_entries": 3}
+  }
+}
