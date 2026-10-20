@@ -1,7 +1,8 @@
 """Rules: which source assets must be covered by which system, in which state.
 
 A rule says: "for every asset in the source where <applies_to>, system <require.system> must have a
-record whose state is one of <require.state>."
+record whose state is one of <require.state>." The state "present" (the default) means the
+record exists, in whatever state.
 """
 
 from __future__ import annotations
@@ -29,7 +30,7 @@ class Requirement(BaseModel):
     model_config = ConfigDict(extra="forbid")  # a typo must be an error, not silently ignored
 
     system: str
-    state: list[str] = Field(default_factory=lambda: ["present"])
+    state: list[str] = Field(default_factory=lambda: ["present"])  # present: any state will do
 
     @field_validator("state", mode="before")
     @classmethod
@@ -71,7 +72,7 @@ def evaluate_rule(rule: Rule, asset: Record, result: SystemResult) -> Finding:
     wanted = rule.require.state
     matches = result.by_source.get(asset.native_id, [])
 
-    good = [m for m in matches if m.record.state in wanted]
+    good = matches if "present" in wanted else [m for m in matches if m.record.state in wanted]
     if good:
         return Finding(
             rule_id=rule.id,

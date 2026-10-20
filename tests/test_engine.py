@@ -161,8 +161,12 @@ def records_config(
     target: list[dict[str, Any]],
     matching: dict[str, Any] | None = None,
     applies_to: dict[str, Any] | None = None,
+    state: list[str] | None = None,
 ) -> Config:
     """A config whose source and wazuh return the given records, with one rule for wazuh."""
+    require: dict[str, Any] = (
+        {"system": "wazuh"} if state is None else {"system": "wazuh", "state": state}
+    )
     return Config.model_validate(
         {
             "source": "netbox",
@@ -170,12 +174,31 @@ def records_config(
                 "netbox": {"type": "test-records", "options": {"records": source}},
                 "wazuh": {"type": "test-records", "options": {"records": target}},
             },
-            "rules": [
-                {"id": "agent", "applies_to": applies_to or {}, "require": {"system": "wazuh"}}
-            ],
+            "rules": [{"id": "agent", "applies_to": applies_to or {}, "require": require}],
             "matching": matching or {},
         }
     )
+
+
+RUNNING_SOURCE = [{"native_id": "server:1", "name": "web-01.example.net"}]
+RUNNING_TARGET = [{"native_id": "1", "name": "web-01.example.net", "state": "running"}]
+
+
+def test_a_rule_without_state_accepts_a_record_in_any_state() -> None:
+    # "present" means "exists": a Hetzner server reports running, an Icinga host up
+    [finding] = run(records_config(RUNNING_SOURCE, RUNNING_TARGET)).findings
+    assert finding.status is Status.OK
+
+
+def test_present_accepts_any_state_even_when_written_out() -> None:
+    config = records_config(RUNNING_SOURCE, RUNNING_TARGET, state=["present"])
+    [finding] = run(config).findings
+    assert finding.status is Status.OK
+
+
+def test_a_named_state_is_still_required() -> None:
+    [finding] = run(records_config(RUNNING_SOURCE, RUNNING_TARGET, state=["off"])).findings
+    assert finding.status is Status.UNHEALTHY
 
 
 def test_ignore_ips_from_the_config_reaches_matching() -> None:
