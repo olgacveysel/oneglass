@@ -95,18 +95,30 @@ class MatchingConfig(BaseModel):
 class Config(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    source: str  # name of the system that is the source of truth
+    # The system, or the systems together, that list the machines (e.g. every VM platform)
+    source: str | list[str]
     systems: dict[str, SystemConfig]
     aliases: dict[str, str] = Field(default_factory=dict)
     matching: MatchingConfig = Field(default_factory=MatchingConfig)
     rules: list[Rule] = Field(default_factory=list)
     orphans: list[str] = Field(default_factory=list)  # systems to check for unknown records
 
+    @property
+    def sources(self) -> list[str]:
+        return [self.source] if isinstance(self.source, str) else list(self.source)
+
     @model_validator(mode="after")
     def _check_references(self) -> Config:
-        if self.source not in self.systems:
-            raise ValueError(f"source '{self.source}' is not defined under systems")
-        others = set(self.systems) - {self.source}
+        if not self.sources:
+            raise ValueError("give at least one source")
+        listed: set[str] = set()
+        for name in self.sources:
+            if name not in self.systems:
+                raise ValueError(f"source '{name}' is not defined under systems")
+            if name in listed:
+                raise ValueError(f"source '{name}' is listed twice")
+            listed.add(name)
+        others = set(self.systems) - listed
         seen: set[str] = set()
         for rule in self.rules:
             if rule.id in RESERVED_RULE_IDS:
@@ -117,11 +129,11 @@ class Config(BaseModel):
             if rule.require.system not in others:
                 raise ValueError(
                     f"rule '{rule.id}' requires system '{rule.require.system}', which is not a "
-                    "defined system (or is the source itself)"
+                    "defined system (or is a source itself)"
                 )
         for name in self.orphans:
             if name not in others:
-                raise ValueError(f"orphans: '{name}' is not a defined system (or is the source)")
+                raise ValueError(f"orphans: '{name}' is not a defined system (or is a source)")
         return self
 
 

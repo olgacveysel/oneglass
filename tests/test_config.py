@@ -212,6 +212,40 @@ def test_yaml_values_mean_what_they_look_like(text: str, value: object) -> None:
     assert parse_yaml(f"x: {text}") == {"x": value}
 
 
+def test_the_source_can_be_a_list(write_config: WriteConfig) -> None:
+    text = BASE.replace("source: netbox", "source: [netbox, icinga]")
+    assert load_config(write_config(text)).sources == ["netbox", "icinga"]
+
+
+def test_a_single_source_is_a_list_of_one(write_config: WriteConfig) -> None:
+    assert load_config(write_config(BASE)).sources == ["netbox"]
+
+
+@pytest.mark.parametrize(
+    ("source", "message"),
+    [
+        ("[netbox, ghost]", "source 'ghost' is not defined under systems"),
+        ("[netbox, netbox]", "source 'netbox' is listed twice"),
+        ("[]", "give at least one source"),
+    ],
+)
+def test_bad_source_lists_are_rejected(
+    write_config: WriteConfig, source: str, message: str
+) -> None:
+    text = BASE.replace("source: netbox", f"source: {source}")
+    with pytest.raises(ConfigError, match=message):
+        load_config(write_config(text))
+
+
+def test_a_rule_cannot_require_one_of_the_sources(write_config: WriteConfig) -> None:
+    text = BASE.replace("source: netbox", "source: [netbox, icinga]")
+    text += "rules: [{id: r, require: {system: icinga}}]\n"
+    with pytest.raises(
+        ConfigError, match="requires system 'icinga', which is not a defined system"
+    ):
+        load_config(write_config(text))
+
+
 def test_two_systems_of_the_same_type_are_allowed(write_config: WriteConfig) -> None:
     text = """
 source: netbox

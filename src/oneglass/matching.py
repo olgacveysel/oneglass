@@ -126,6 +126,14 @@ class Matcher:
             for kind, values in ident.items():
                 for value in values:
                     self._index[kind].setdefault(value, set()).add(source_id)
+        # Every full name, IP, MAC or UUID that several source machines have, e.g. to warn when
+        # one machine is listed by two sources.
+        self.shared = {
+            (kind, value): set(ids)
+            for kind in ("uuid", "mac", "fqdn", "ip")
+            for value, ids in self._index[kind].items()
+            if len(ids) > 1
+        }
         # An IP, MAC or UUID on several source machines (a VIP, a cloned VM) cannot tell them
         # apart: forget it, so it never makes a step ambiguous or a match look contradicted.
         self._shared: dict[str, set[str]] = {}
