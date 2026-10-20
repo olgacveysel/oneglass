@@ -157,6 +157,36 @@ def test_by_offset_reads_until_the_total(mock: respx.MockRouter) -> None:
     assert [c.request.url.params["offset"] for c in route.calls] == ["0", "2", "4"]
 
 
+def hetzner_pages(request: httpx.Request) -> httpx.Response:
+    """Two pages in Hetzner Cloud's style: page numbers, meta.pagination.next_page."""
+    number = int(request.url.params["page"])
+    servers = {1: [{"id": 1}, {"id": 2}], 2: [{"id": 3}]}[number]
+    pagination = {"page": number, "next_page": 2 if number == 1 else None}
+    return httpx.Response(200, json={"servers": servers, "meta": {"pagination": pagination}})
+
+
+def test_by_page_follows_page_numbers(mock: respx.MockRouter) -> None:
+    route = mock.get("/servers").mock(side_effect=hetzner_pages)
+    with api() as client:
+        found = client.by_page(
+            "/servers", items="servers", next_page="meta.pagination.next_page", per_page=50
+        )
+        assert [s["id"] for s in found] == [1, 2, 3]
+    pages = [(c.request.url.params["page"], c.request.url.params["per_page"]) for c in route.calls]
+    assert pages == [("1", "50"), ("2", "50")]
+
+
+def test_by_page_that_never_ends_is_an_error(mock: respx.MockRouter) -> None:
+    pagination = {"next_page": 2}
+    mock.get("/servers").respond(200, json={"servers": [{}], "meta": {"pagination": pagination}})
+    with api() as client:
+        pages = client.by_page(
+            "/servers", items="servers", next_page="meta.pagination.next_page", max_pages=3
+        )
+        reason = error_of(lambda: list(pages))
+    assert reason == "GET /servers: still more pages after 3; paging does not end"
+
+
 def test_paging_that_never_ends_is_an_error(mock: respx.MockRouter) -> None:
     mock.get("/api/x/").respond(200, json={"results": [{}], "next": f"{BASE}/api/x/?offset=1"})
     with api() as client:
@@ -180,6 +210,7 @@ def test_an_answer_without_the_list_is_a_clear_error(mock: respx.MockRouter) -> 
         (401, "HTTP 401 from GET /api/x/: check the token and what it may read"),
         (403, "HTTP 403 from GET /api/x/: check the token and what it may read"),
         (404, "HTTP 404 from GET /api/x/: check url, and that this API version has that path"),
+        (429, "HTTP 429 from GET /api/x/: rate limited; run less often, or try again later"),
         (500, "HTTP 500 from GET /api/x/"),
         (302, "HTTP 302 from GET /api/x/: the server redirects; set url to where it redirects to"),
     ],
@@ -188,6 +219,21 @@ def test_http_errors_say_what_to_check(mock: respx.MockRouter, status: int, reas
     mock.get("/api/x/").respond(status, headers={"Location": "https://login.example.net/"})
     with api() as client:
         assert error_of(lambda: client.get("/api/x/")) == reason
+
+
+def test_an_accepted_status_returns_the_answer(mock: respx.MockRouter) -> None:
+    # Hetzner Robot answers "no servers" with 404 and an error body the adapter must read
+    body = {"error": {"status": 404, "code": "SERVER_NOT_FOUND"}}
+    mock.get("/server").respond(404, json=body)
+    with api() as client:
+        assert client.get("/server", accept={404}) == body
+        assert error_of(lambda: client.get("/server")).startswith("HTTP 404 from GET /server")
+
+
+def test_an_accepted_status_without_json_returns_none(mock: respx.MockRouter) -> None:
+    mock.get("/server").respond(404, text="<html>not found</html>")
+    with api() as client:
+        assert client.get("/server", accept={404}) is None
 
 
 def test_a_timeout_says_what_to_check(mock: respx.MockRouter) -> None:

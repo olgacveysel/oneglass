@@ -34,7 +34,7 @@ from __future__ import annotations
 
 import logging
 import ssl
-from collections.abc import Iterator, Mapping
+from collections.abc import Collection, Iterator, Mapping
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
@@ -127,13 +127,16 @@ class Api:
         """Use a token obtained at run time, e.g. the JWT Wazuh returns after login."""
         self._client.headers["Authorization"] = f"{scheme} {self._reveal(token)}"
 
-    def get(self, path: str, params: Mapping[str, Any] | None = None) -> Any:
-        """GET a path under url and return the decoded JSON."""
-        return self._request("GET", path, params=params)
+    def get(
+        self, path: str, params: Mapping[str, Any] | None = None, *, accept: Collection[int] = ()
+    ) -> Any:
+        """GET a path under url and return the decoded JSON. For a status in `accept` (e.g. a 404
+        that means "nothing there"), return the answer instead of raising: JSON, or None."""
+        return self._request("GET", path, accept, params=params)
 
     def post(self, path: str, *, json: Any = None, data: Mapping[str, Any] | None = None) -> Any:
         """POST, for APIs that read through POST only. Never use it to change anything."""
-        return self._request("POST", path, json=json, data=data)
+        return self._request("POST", path, (), json=json, data=data)
 
     def follow_next(
         self,
@@ -179,7 +182,28 @@ class Api:
                 return
         raise self._error(f"GET {path}: still more pages after {max_pages}; paging does not end")
 
-    def _request(self, method: str, path: str, **kwargs: Any) -> Any:
+    def by_page(
+        self,
+        path: str,
+        *,
+        items: str,
+        next_page: str,
+        per_page: int = 50,
+        params: Mapping[str, Any] | None = None,
+        max_pages: int = MAX_PAGES,
+    ) -> Iterator[Any]:
+        """The items of a list paged by page number (Hetzner Cloud: servers and
+        meta.pagination.next_page, null on the last page). Dotted paths into the answer."""
+        number: Any = 1
+        for _ in range(max_pages):
+            page = self.get(path, {**(params or {}), "page": number, "per_page": per_page})
+            yield from self._list(page, items, path)
+            number = _dig(page, next_page)
+            if number is None:
+                return
+        raise self._error(f"GET {path}: still more pages after {max_pages}; paging does not end")
+
+    def _request(self, method: str, path: str, accept: Collection[int], **kwargs: Any) -> Any:
         where = f"{method} {path.split('?')[0]}"  # a query string can hold secrets: never shown
         try:
             response = self._client.request(method, path, **kwargs)
@@ -197,6 +221,11 @@ class Api:
         except httpx.HTTPError as exc:
             raise self._error(f"{where} failed: {type(exc).__name__}: {_first_line(exc)}") from exc
         status = response.status_code
+        if status in accept:
+            try:
+                return response.json()
+            except ValueError:
+                return None
         if response.is_redirect:
             raise self._error(
                 f"HTTP {status} from {where}: the server redirects; "
@@ -207,6 +236,10 @@ class Api:
         if status == 404:
             raise self._error(
                 f"HTTP 404 from {where}: check url, and that this API version has that path"
+            )
+        if status == 429:
+            raise self._error(
+                f"HTTP 429 from {where}: rate limited; run less often, or try again later"
             )
         if response.is_error:
             raise self._error(f"HTTP {status} from {where}")
