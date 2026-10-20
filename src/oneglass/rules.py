@@ -60,7 +60,8 @@ def applies(rule: Rule, asset: Record) -> bool:
             return False
         value = asset.attributes[key]
         values = value if isinstance(value, list) else [value]
-        if not any(str(v) in allowed for v in values):
+        wanted = {a.lower() for a in allowed}  # "Prod" matches prod; YAML true matches True
+        if not any(str(v).lower() in wanted for v in values):
             return False
     return True
 
