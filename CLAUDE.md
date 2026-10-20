@@ -141,8 +141,8 @@ docs/ROADMAP.md  milestones
 6. Import the module in `adapters/__init__.py` so it registers.
 7. Add the system to `oneglass.example.yaml` comments and to README's supported list.
 
-Done: `hetzner-cloud` and `hetzner-robot` (their module docstrings record what was checked and
-when). Starting points for the next adapters. **Verify against the current official docs before
+Done: `hetzner-cloud`, `hetzner-robot` and `icinga2` (their module docstrings record what was
+checked and when). Starting points for the next adapters. **Verify against the current official docs before
 implementing**; the NetBox notes were checked against NetBox 4.7.3 docs and source in October 2026,
 the others are from memory:
 - NetBox: `/api/virtualization/virtual-machines/` and `/api/dcim/devices/` (trailing slash, or a
@@ -152,7 +152,6 @@ the others are from memory:
   (406). Device `name` can be null; VM names are unique per cluster only; the role field is `role`;
   MACs are separate objects since 4.2; no UUID field (custom field). Target 4.2 and later.
 - Wazuh: manager API, authenticate for a JWT, then list agents; agent `status` becomes `state`.
-- Icinga2: API `/v1/objects/hosts` (port 5665), basic auth or client certificate.
 - iTop: REST `webservices/rest.php` with `core/get` on classes such as `VirtualMachine`.
 
 ## Conventions
@@ -171,5 +170,6 @@ installed on servers. No SaaS component.
 
 ## Current milestone
 
-See `docs/ROADMAP.md`. M1, real read-only adapters: Hetzner Cloud and Robot are done; next are
-NetBox, Wazuh, Icinga2 and iTop.
+See `docs/ROADMAP.md`. M1, real read-only adapters: Hetzner Cloud, Hetzner Robot and Icinga 2
+are done. Next, in this order: Harvester and XCP-ng (with Hetzner, the source), Prometheus
+(node_exporter, mysqld_exporter), Wazuh, iTop; NetBox later.

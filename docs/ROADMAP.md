@@ -7,8 +7,10 @@ Core models, identity matching, rule engine, config, CLI (`check`, JSON output, 
 adapters with planted gaps, tests, strict typing.
 
 ## M1: first real adapters (read-only)
-Done: Hetzner Cloud and Hetzner Robot, tested against Hetzner's documented answers; the first run
-on a live account is still to come. Next: NetBox (source), Wazuh, Icinga2, iTop. Credentials from
+Done: Hetzner Cloud, Hetzner Robot and Icinga 2, tested against answers shaped after their docs;
+the first run on live systems is still to come. Several systems can be the source together.
+Next, in this order: Harvester and XCP-ng (with Hetzner, the source), Prometheus (node_exporter,
+mysqld_exporter), Wazuh, iTop; NetBox later. Credentials from
 env or files. Pagination, timeouts, clear errors. Fixture-based tests with `respx`. First run on a
 real fleet; fix identity-matching surprises. Prometheus metrics output (text file or small
 endpoint).
