@@ -137,10 +137,16 @@ docs/ROADMAP.md  milestones
 6. Import the module in `adapters/__init__.py` so it registers.
 7. Add the system to `oneglass.example.yaml` comments and to README's supported list.
 
-Starting points for the first real adapters. These are from memory, so **verify against the current
-official docs before implementing**:
-- NetBox (source): REST `/api/virtualization/virtual-machines/` and `/api/dcim/devices/`, token auth,
-  paginated (`next` link). Map custom fields or tags to `attributes`.
+Done: `hetzner-cloud` and `hetzner-robot` (their module docstrings record what was checked and
+when). Starting points for the next adapters. **Verify against the current official docs before
+implementing**; the NetBox notes were checked against NetBox 4.7.3 docs and source in October 2026,
+the others are from memory:
+- NetBox: `/api/virtualization/virtual-machines/` and `/api/dcim/devices/` (trailing slash, or a
+  302). Tokens: `Bearer nbt_...` (v2, 4.5+) or `Token <key>` (v1, deprecated, gone in 5.0); a
+  token's user without view rights gets 200 with an empty list. Paging: `next` link, `limit` is
+  capped at 1000 silently. Use `fields=` (4.0+) for light answers; never pin a version in `Accept`
+  (406). Device `name` can be null; VM names are unique per cluster only; the role field is `role`;
+  MACs are separate objects since 4.2; no UUID field (custom field). Target 4.2 and later.
 - Wazuh: manager API, authenticate for a JWT, then list agents; agent `status` becomes `state`.
 - Icinga2: API `/v1/objects/hosts` (port 5665), basic auth or client certificate.
 - iTop: REST `webservices/rest.php` with `core/get` on classes such as `VirtualMachine`.
@@ -161,4 +167,5 @@ installed on servers. No SaaS component.
 
 ## Current milestone
 
-See `docs/ROADMAP.md`. Next: M1, real read-only adapters (NetBox, Wazuh, Icinga2, iTop).
+See `docs/ROADMAP.md`. M1, real read-only adapters: Hetzner Cloud and Robot are done; next are
+NetBox, Wazuh, Icinga2 and iTop.

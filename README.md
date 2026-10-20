@@ -5,8 +5,9 @@
 <h1 align="center">oneglass</h1>
 <p align="center">One view of what's covered, and what's missing.</p>
 
-> **Status: pre-alpha.** Only built-in demo adapters exist so far. Real adapters (NetBox, Wazuh,
-> Icinga2, iTop) are the next milestone, see [docs/ROADMAP.md](docs/ROADMAP.md).
+> **Status: pre-alpha.** The first real adapters (Hetzner Cloud and Hetzner Robot) are tested
+> against Hetzner's documented API answers, not yet against a live account. More are next, see
+> [docs/ROADMAP.md](docs/ROADMAP.md).
 
 Every new server has to be added to a handful of tools: your inventory (NetBox, a CMDB), monitoring,
 a SIEM or EDR, backups. It is easy to miss one, and nothing tells you. Oneglass treats one system as
@@ -45,6 +46,19 @@ for scripts.
    itself (the name says one machine, the IP another), it is reported as ambiguous, never guessed.
 3. **Rules** say what must be true, e.g. "every production machine has an active Wazuh agent".
 4. **Findings** list what is missing, unhealthy, ambiguous or orphaned.
+
+## Supported systems
+
+Every system can be the source of truth or one of the systems checked against it.
+
+| Type | System | What it reads | Credentials |
+|------|--------|---------------|-------------|
+| `hetzner-cloud` | Hetzner Cloud, one project | cloud servers: name, IPs, private MACs, status, labels | API token with **Read** permission |
+| `hetzner-robot` | Hetzner Robot | dedicated servers: name, IPs, status, cancelled | webservice user and password (cannot be made read-only; see the adapter's docs) |
+| `demo-*` | built-in demo data | made-up machines with planted gaps | none |
+
+Planned: NetBox, Wazuh, Icinga2, iTop. Credentials always come from an environment variable
+(`token_env`, `password_env`) or a file (`token_file`, `password_file`), never from the config.
 
 ## Contributing
 

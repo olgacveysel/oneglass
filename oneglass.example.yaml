@@ -2,15 +2,23 @@
 #   oneglass check --config oneglass.example.yaml
 #
 # Secrets never go in this file. Real adapters read them from environment variables or files,
-# for example `token_env: NETBOX_TOKEN` (read-only API tokens only).
+# for example `token_env: HCLOUD_TOKEN` (read-only API tokens wherever the system offers them).
 
 source: netbox            # the system that says which machines should exist
 
 systems:
-  netbox: {type: demo-source}      # real: type: netbox
-  wazuh:  {type: demo-wazuh}       # real: type: wazuh
-  icinga: {type: demo-icinga}      # real: type: icinga2
-  itop:   {type: demo-itop}        # real: type: itop
+  netbox: {type: demo-source}      # real: type: netbox (planned)
+  wazuh:  {type: demo-wazuh}       # real: type: wazuh (planned)
+  icinga: {type: demo-icinga}      # real: type: icinga2 (planned)
+  itop:   {type: demo-itop}        # real: type: itop (planned)
+
+  # Hetzner, as a system to check, or as the source of truth (set `source:` to its name).
+  # hcloud:                        # one Hetzner Cloud project
+  #   type: hetzner-cloud
+  #   options: {token_env: HCLOUD_TOKEN}           # a project token with Read permission
+  # robot:                         # dedicated servers
+  #   type: hetzner-robot
+  #   options: {username: "#ws+XXXXXXXX", password_file: /run/secrets/hetzner-robot}
 
 # Optional: map odd names in other systems to the name the source uses
 aliases: {}
@@ -36,6 +44,11 @@ rules:
     description: Every production machine has a configuration item in iTop
     applies_to: {role: prod}
     require: {system: itop}
+
+#  - id: hetzner-server-running
+#    description: Every production machine is a running Hetzner Cloud server
+#    applies_to: {role: prod}
+#    require: {system: hcloud, state: running}
 
 # Also report things these systems know that the source of truth does not. These are warnings:
 # they fail the run only with --fail-on warning.
