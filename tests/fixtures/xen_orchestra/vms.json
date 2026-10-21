@@ -1,0 +1,32 @@
+[
+  {
+    "id": "770aa52a-fd42-8faf-f167-8c5c4a237cac",
+    "uuid": "770aa52a-fd42-8faf-f167-8c5c4a237cac",
+    "name_label": "web-02.example.net",
+    "power_state": "Running",
+    "addresses": {"0/ipv4/0": "192.0.2.12", "0/ipv6/0": "fe80::4c1:2ff:fe03:412"},
+    "tags": ["prod", "web"],
+    "$pool": "b7569d99-30f8-178a-7d94-801de3e29b5b",
+    "VIFs": ["803382fb-9d69-fbf7-8fef-2b3a8adfce5a"],
+    "href": "/rest/v0/vms/770aa52a-fd42-8faf-f167-8c5c4a237cac"
+  },
+  {
+    "id": "f07ab729-c0e8-721c-45ec-f11276377030",
+    "uuid": "f07ab729-c0e8-721c-45ec-f11276377030",
+    "name_label": "db-02",
+    "power_state": "Halted",
+    "addresses": {},
+    "tags": [],
+    "$pool": "b7569d99-30f8-178a-7d94-801de3e29b5b",
+    "VIFs": ["914493ac-ae7a-0a0b-9a0c-3c0d4e5f6a7b"],
+    "href": "/rest/v0/vms/f07ab729-c0e8-721c-45ec-f11276377030"
+  },
+  {
+    "id": "0d9c8b7a-6f5e-4d3c-2b1a-0f9e8d7c6b5a",
+    "uuid": "0d9c8b7a-6f5e-4d3c-2b1a-0f9e8d7c6b5a",
+    "name_label": "build-agent-3",
+    "power_state": "Running",
+    "$pool": "c8670eaa-41f9-289b-8ea5-912ef4f3ac6c",
+    "href": "/rest/v0/vms/0d9c8b7a-6f5e-4d3c-2b1a-0f9e8d7c6b5a"
+  }
+]
