@@ -185,7 +185,7 @@ def load_config(path: Path) -> Config:
         config = Config.model_validate(data)
     except ValidationError as exc:
         raise ConfigError(f"invalid config {path}:\n{describe_errors(exc)}") from exc
-    _resolve_file_options(config, path.parent)
+    _resolve_file_options(config, path.absolute().parent)
     return config
 
 

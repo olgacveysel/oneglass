@@ -294,3 +294,16 @@ def test_absolute_file_options_stay_as_they_are(write_config: WriteConfig, tmp_p
     absolute = str(tmp_path / "machines.yaml")
     text = f"source: nb\nsystems:\n  nb: {{type: manual, options: {{file: '{absolute}'}}}}\n"
     assert load_config(write_config(text)).systems["nb"].options["file"] == absolute
+
+
+def test_a_relative_config_path_still_gives_absolute_file_options(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # oneglass check --config oneglass.yaml: the path must not depend on the folder later on
+    (tmp_path / "oneglass.yaml").write_text(
+        "source: nb\nsystems:\n  nb: {type: manual, options: {file: machines.yaml}}\n",
+        encoding="utf-8",
+    )
+    monkeypatch.chdir(tmp_path)
+    options = load_config(Path("oneglass.yaml")).systems["nb"].options
+    assert options["file"] == str(tmp_path / "machines.yaml")
