@@ -1,0 +1,1 @@
+{"status": "success", "data": {"resultType": "matrix", "result": [{"metric": {"__name__": "up", "instance": "web-01.example.net:9100", "job": "node"}, "values": [[1792555140, "1"], [1792555200, "1"]]}]}}

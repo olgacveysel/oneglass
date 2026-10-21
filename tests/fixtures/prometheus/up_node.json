@@ -1,0 +1,12 @@
+{
+  "status": "success",
+  "data": {
+    "resultType": "vector",
+    "result": [
+      {"metric": {"__name__": "up", "instance": "web-01.example.net:9100", "job": "node"}, "value": [1792555200.123, "1"]},
+      {"metric": {"__name__": "up", "instance": "192.0.2.12:9100", "job": "node"}, "value": [1792555200.123, "1"]},
+      {"metric": {"__name__": "up", "instance": "web-03.example.net:9100", "job": "node"}, "value": [1792555200.123, "0"]},
+      {"metric": {"__name__": "up", "instance": "[2001:db8::13]:9100", "job": "node"}, "value": [1792555200.123, "1"]}
+    ]
+  }
+}

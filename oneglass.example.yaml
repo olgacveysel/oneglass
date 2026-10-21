@@ -33,6 +33,10 @@ systems:
   #   options: {url: "https://xoa.example.net", ca_file: /etc/oneglass/xoa.crt,
   #             username: oneglass, password_env: XO_PASSWORD}
 
+  # Prometheus: one system per scrape job, e.g. node_exporter and mysqld_exporter.
+  # prom-node:  {type: prometheus, options: {url: "http://prometheus.example.net:9090", job: node}}
+  # prom-mysql: {type: prometheus, options: {url: "http://prometheus.example.net:9090", job: mysql}}
+
   # Icinga 2, with a read-only ApiUser (permissions = [ "objects/query/Host" ]). Use the node name
   # in url: Icinga's certificates name the node, not its IP.
   # icinga:
@@ -76,6 +80,10 @@ rules:
 
 # applies_to can use the machine's name with wildcards, and `running`, which every VM platform
 # sets. With every VM platform as the source, for example:
+#  - id: node-exporter
+#    description: Every running VM has a node_exporter that Prometheus scrapes
+#    applies_to: {running: true}
+#    require: {system: prom-node, state: up}
 #  - id: mysql-exporter
 #    description: Every running database server (name starts with db) has a MySQL exporter that is up
 #    applies_to: {running: true, name: "db*"}

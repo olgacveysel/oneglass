@@ -1,5 +1,6 @@
 """End to end: every VM platform together as the source (Harvester, XCP-ng through Xen Orchestra,
-Hetzner Cloud), checked against Icinga, with rules for running VMs and for database servers."""
+Hetzner Cloud), checked against Icinga and Prometheus (node_exporter, mysqld_exporter), with rules
+for running VMs and for database servers."""
 
 import json
 import logging
@@ -19,6 +20,7 @@ HARVESTER = "https://192.0.2.100:6443"
 XOA = "https://xoa.example.net"
 HCLOUD = "https://api.hetzner.cloud/v1"
 ICINGA = "https://icinga-master.example.net:5665"
+PROMETHEUS = "http://prometheus.example.net:9090"
 
 
 def fixture(name: str) -> Any:
@@ -38,6 +40,11 @@ def config() -> Config:
                 "xcpng": {"type": "xen-orchestra", "options": {"url": XOA, **login}},
                 "hcloud": {"type": "hetzner-cloud", "options": {"token_env": "HCLOUD_TOKEN"}},
                 "icinga": {"type": "icinga2", "options": {"url": ICINGA, **login}},
+                "prom-node": {"type": "prometheus", "options": {"url": PROMETHEUS, "job": "node"}},
+                "prom-mysql": {
+                    "type": "prometheus",
+                    "options": {"url": PROMETHEUS, "job": "mysql"},
+                },
             },
             "rules": [
                 {
@@ -46,6 +53,16 @@ def config() -> Config:
                     "require": {"system": "icinga"},
                 },
                 {"id": "database", "applies_to": {"name": "db*"}, "require": {"system": "icinga"}},
+                {
+                    "id": "node-exporter",
+                    "applies_to": {"running": True},
+                    "require": {"system": "prom-node", "state": "up"},
+                },
+                {
+                    "id": "mysql-exporter",
+                    "applies_to": {"running": True, "name": "db*"},
+                    "require": {"system": "prom-mysql", "state": "up"},
+                },
             ],
         }
     )
@@ -71,6 +88,12 @@ def serve(router: respx.MockRouter) -> None:
     router.get(f"{HCLOUD}/servers").mock(side_effect=hcloud_servers)
     router.get(f"{ICINGA}/v1/objects/hosts").respond(200, json=fixture("icinga2/hosts.json"))
 
+    def prometheus_up(request: httpx.Request) -> httpx.Response:
+        job = "mysql" if "mysql" in request.url.params["query"] else "node"
+        return httpx.Response(200, json=fixture(f"prometheus/up_{job}.json"))
+
+    router.get(f"{PROMETHEUS}/api/v1/query").mock(side_effect=prometheus_up)
+
 
 @pytest.fixture(autouse=True)
 def secrets(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -94,5 +117,12 @@ def test_every_vm_platform_together_against_icinga(caplog: pytest.LogCaptureFixt
         ("database", "db-01", Status.OK),
         ("database", "db-02", Status.MISSING),
         ("database", "db-03", Status.MISSING),
+        # node_exporter on running VMs: web-02 is scraped by IP, web-03's scrape fails
+        ("node-exporter", "web-01.example.net", Status.OK),
+        ("node-exporter", "web-02.example.net", Status.OK),
+        ("node-exporter", "build-agent-3", Status.MISSING),
+        ("node-exporter", "web-03", Status.UNHEALTHY),
+        ("node-exporter", "k8s-node-1", Status.MISSING),
+        # mysql-exporter: every database VM in the fixtures is stopped, so none is required
     }
     assert "two sources" not in caplog.text
