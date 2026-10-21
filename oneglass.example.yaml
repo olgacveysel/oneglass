@@ -9,7 +9,7 @@ source: netbox            # the system that says which machines exist or should 
 
 systems:
   netbox: {type: demo-source}      # real: type: netbox (planned)
-  wazuh:  {type: demo-wazuh}       # real: type: wazuh (planned)
+  wazuh:  {type: demo-wazuh}       # real: type: wazuh, see below
   icinga: {type: demo-icinga}      # real: type: icinga2, see below
   itop:   {type: demo-itop}        # real: type: itop (planned)
 
@@ -36,6 +36,12 @@ systems:
   # Prometheus: one system per scrape job, e.g. node_exporter and mysqld_exporter.
   # prom-node:  {type: prometheus, options: {url: "http://prometheus.example.net:9090", job: node}}
   # prom-mysql: {type: prometheus, options: {url: "http://prometheus.example.net:9090", job: mysql}}
+
+  # Wazuh, with an API user that has the built-in role agents_readonly.
+  # wazuh:
+  #   type: wazuh
+  #   options: {url: "https://wazuh-manager.example.net:55000", ca_file: /etc/oneglass/wazuh-api.crt,
+  #             username: oneglass, password_env: WAZUH_PASSWORD}
 
   # Icinga 2, with a read-only ApiUser (permissions = [ "objects/query/Host" ]). Use the node name
   # in url: Icinga's certificates name the node, not its IP.
