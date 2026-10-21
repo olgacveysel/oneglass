@@ -45,3 +45,49 @@ rules:
     [loaded] = load_config(write_config(text)).rules
     assert loaded.applies_to == {"country": ["NO"], "backup": ["yes"]}
     assert applies(loaded, asset(country="no", backup="Yes"))
+
+
+def named(name: str, **attributes: AttrValue) -> Record:
+    return Record(system="nb", native_id="vm:1", name=name, attributes=attributes)
+
+
+def test_name_matches_the_machines_own_name() -> None:
+    # database servers are the ones whose name starts with db
+    databases = rule({"name": "db*"})
+    assert applies(databases, named("db-01"))
+    assert applies(databases, named("DB-02.example.net"))
+    assert not applies(databases, named("web-db-01"))
+
+
+def test_name_is_always_the_machines_name() -> None:
+    # an adapter attribute that happens to be called name does not change what name means
+    odd = Record(system="nb", native_id="vm:1", name="db-01", attributes={"name": "web-01"})
+    assert applies(rule({"name": "db*"}), odd)
+
+
+def test_wildcards_work_for_every_attribute() -> None:
+    assert applies(rule({"tags": "prod-*"}), asset(tags=["backup", "prod-eu"]))
+    assert applies(rule({"location": "fsn?"}), asset(location="FSN1"))
+    assert not applies(rule({"location": "fsn?"}), asset(location="fsn10"))
+
+
+def test_without_a_wildcard_the_match_stays_exact() -> None:
+    assert not applies(rule({"role": "prod"}), asset(role="prod-eu"))
+    # brackets are plain text, not a character class
+    assert applies(rule({"rack": "[a]"}), asset(rack="[a]"))
+    assert not applies(rule({"rack": "[a]"}), asset(rack="a"))
+
+
+def test_running_vms_only(write_config: WriteConfig) -> None:
+    text = """
+source: nb
+systems:
+  nb: {type: demo-source}
+  icinga: {type: demo-icinga}
+rules:
+  - {id: mysql-exporter, applies_to: {running: true, name: "db*"}, require: {system: icinga}}
+"""
+    [loaded] = load_config(write_config(text)).rules
+    assert applies(loaded, named("db-01", running=True))
+    assert not applies(loaded, named("db-02", running=False))
+    assert not applies(loaded, named("web-01", running=True))

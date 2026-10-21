@@ -17,7 +17,8 @@ Each server becomes a Record:
   macs        the MACs in private networks (Hetzner reports none for the public interface)
   state       Hetzner's status: running, off, initializing, starting, stopping, deleting,
               migrating, rebuilding or unknown
-  attributes  status, location (e.g. fsn1), server_type (e.g. cpx22), label_<key> per label
+  attributes  status, running (true/false, the same on every VM platform), location (e.g.
+              fsn1), server_type (e.g. cpx22), label_<key> per label
 """
 
 from __future__ import annotations
@@ -71,7 +72,7 @@ class HetznerCloud(Adapter):
             ips += [ip for ip in [network.get("ip"), *(network.get("alias_ips") or [])] if ip]
             if network.get("mac_address"):
                 macs.append(network["mac_address"])
-        attributes: dict[str, AttrValue] = {"status": status}
+        attributes: dict[str, AttrValue] = {"status": status, "running": status == "running"}
         for key in ("location", "server_type"):
             if (server.get(key) or {}).get("name"):
                 attributes[key] = str(server[key]["name"])
