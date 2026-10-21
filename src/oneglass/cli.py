@@ -3,11 +3,14 @@
 
 from __future__ import annotations
 
+import ipaddress
 import json
 import logging
 import os
+import re
 import time
 import traceback
+from functools import partial
 from pathlib import Path
 from typing import Annotated, NoReturn
 
@@ -143,6 +146,64 @@ def show(
             "an empty list."
         )
     Console().print(summary)
+
+
+@app.command()
+def serve(
+    config: Annotated[
+        Path | None,
+        typer.Option("--config", "-c", help="Config file (YAML), read again for every check."),
+    ] = None,
+    demo: Annotated[bool, typer.Option("--demo", help="Use built-in demo data.")] = False,
+    host: Annotated[
+        str,
+        typer.Option(
+            help="Address to listen on. There is no login: keep 127.0.0.1, or put a reverse "
+            "proxy with its own login in front."
+        ),
+    ] = "127.0.0.1",
+    port: Annotated[int, typer.Option(help="Port to listen on.")] = 8080,
+    interval: Annotated[int, typer.Option(min=1, help="Minutes between checks.")] = 15,
+    url_prefix: Annotated[
+        str,
+        typer.Option(
+            help="The path a reverse proxy serves Oneglass under, e.g. /oneglass (the proxy "
+            "strips it)."
+        ),
+    ] = "",
+    debug: Annotated[bool, typer.Option("--debug", help="Show full tracebacks of errors.")] = False,
+) -> None:
+    """Serve the web view: a check every --interval minutes, and a Check now button."""
+    _config(config, demo, debug)  # a broken config stops here, before anything listens
+    prefix = url_prefix.rstrip("/")
+    if prefix and not re.fullmatch(r"(/[A-Za-z0-9._~-]+)+", prefix):
+        _fail("--url-prefix must be a path such as /oneglass")
+    if not _is_loopback(host):
+        typer.echo(
+            f"warning: listening on {host}: the web view has no login of its own; put a reverse "
+            "proxy with a login in front, or keep 127.0.0.1",
+            err=True,
+        )
+    import uvicorn  # here, so that check and show do not load the web stack
+
+    from .web import Checker, create_app
+
+    load = demo_config if config is None else partial(load_config, config)
+    checker = Checker(load, interval=interval * 60, debug=debug)
+    shown = f"[{host}]" if ":" in host else host
+    typer.echo(
+        f"Oneglass on http://{shown}:{port}{prefix}/, a check every {interval} min", err=True
+    )
+    uvicorn.run(create_app(checker, url_prefix=prefix), host=host, port=port, server_header=False)
+
+
+def _is_loopback(host: str) -> bool:
+    if host == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
 
 
 def _run(cfg: Config, debug: bool) -> Report:

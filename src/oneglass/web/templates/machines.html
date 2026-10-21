@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Machines{% endblock %}
+{% block content %}
+<h1>Machines</h1>
+<form class="filters" method="get" action="{{ prefix }}/machines">
+  <input type="search" name="q" value="{{ q }}" placeholder="Name or IP" aria-label="Name or IP">
+  <select name="source" aria-label="Source">
+    <option value="">Every source</option>
+    {% for s in sources %}<option{% if s == source %} selected{% endif %}>{{ s }}</option>{% endfor %}
+  </select>
+  <label><input type="checkbox" name="gaps" value="true"{% if gaps %} checked{% endif %}> Only machines with gaps</label>
+  <button type="submit">Filter</button>
+</form>
+<p class="muted">{{ rows|length }} of {{ total }} machines. Point at a cell for the details; – means the rule does not apply, ? that the system could not be read.</p>
+<div class="scroll">
+<table class="matrix">
+<thead><tr>
+  <th>Machine</th><th>Source</th><th>State</th>
+  {% for rule in rules %}<th title="{{ rule.description }}">{{ rule.id }}<div class="muted">{{ rule.require.system }}</div></th>{% endfor %}
+</tr></thead>
+<tbody>
+{% for row in rows %}
+<tr>
+  <td><a href="{{ prefix }}/machine?id={{ row.asset.record.native_id|urlencode }}">{{ row.asset.record.name }}</a></td>
+  <td>{{ row.source }}</td>
+  <td>{{ row.asset.record.state }}</td>
+  {% for status, why in row.cells %}<td><span class="badge {{ status }}" title="{{ why }}">{{ CELLS[status] }}</span></td>{% endfor %}
+</tr>
+{% else %}
+<tr><td colspan="{{ 3 + rules|length }}" class="muted">No machine matches.</td></tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% endblock %}

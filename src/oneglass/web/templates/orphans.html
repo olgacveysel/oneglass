@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Orphans{% endblock %}
+{% block content %}
+<h1>Orphans</h1>
+<p class="muted">Records in {{ systems|join(", ") if systems else "no system (none is listed under orphans: in the config)" }} that match no machine of the source: stale hosts, agents and CIs, or machines the source is missing.</p>
+<form class="filters" method="get" action="{{ prefix }}/orphans">
+  <input type="search" name="q" value="{{ q }}" placeholder="Name or IP" aria-label="Name or IP">
+  <select name="system" aria-label="System">
+    <option value="">Every system</option>
+    {% for s in systems %}<option{% if s == system %} selected{% endif %}>{{ s }}</option>{% endfor %}
+  </select>
+  <button type="submit">Filter</button>
+</form>
+<p class="muted">{{ rows|length }} records</p>
+<div class="scroll">
+<table>
+<thead><tr><th>System</th><th>Record</th><th>State</th><th>IPs</th><th>Hostnames</th></tr></thead>
+<tbody>
+{% for o in rows %}
+<tr>
+  <td>{{ o.system }}</td>
+  <td>{{ o.record.name }} <span class="muted">{{ o.record.native_id }}</span></td>
+  <td>{{ o.record.state }}</td>
+  <td>{{ o.record.ips|join(", ") }}</td>
+  <td>{{ o.record.hostnames|join(", ") }}</td>
+</tr>
+{% else %}
+<tr><td colspan="5" class="muted">No orphan matches.</td></tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% endblock %}

@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}Not found{% endblock %}
+{% block content %}
+<h1>No such machine</h1>
+<p>The latest check has no machine with this id. Its source may no longer list it.</p>
+<p><a href="{{ prefix }}/machines">All machines</a></p>
+{% endblock %}

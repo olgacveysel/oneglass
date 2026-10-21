@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+{% if snap.running or snap.report is none %}<meta http-equiv="refresh" content="5">{% endif %}
+<title>{% block title %}{% endblock %} · Oneglass</title>
+<link rel="icon" href="{{ prefix }}/static/oneglass-favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="{{ prefix }}/static/style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="{{ prefix }}/"><img src="{{ prefix }}/static/oneglass-favicon.svg" alt="" width="22" height="22">Oneglass</a>
+  <nav>
+    <a href="{{ prefix }}/"{% if page == "overview" %} aria-current="page"{% endif %}>Overview</a>
+    <a href="{{ prefix }}/machines"{% if page in ("machines", "machine") %} aria-current="page"{% endif %}>Machines</a>
+    <a href="{{ prefix }}/findings"{% if page == "findings" %} aria-current="page"{% endif %}>Findings</a>
+    <a href="{{ prefix }}/orphans"{% if page == "orphans" %} aria-current="page"{% endif %}>Orphans</a>
+  </nav>
+  <div class="run">
+    {% if snap.finished %}
+    <span title="{{ snap.finished|clock }}">Checked {{ snap.finished|ago }}</span>
+    <span class="muted">took {{ "%.1f"|format(snap.duration) }} s{% if next_check and not snap.running %}, next at <span title="{{ next_check|clock }}">{{ next_check|hm }}</span>{% endif %}</span>
+    {% endif %}
+    <form method="post" action="{{ prefix }}/check"><button type="submit"{% if snap.running %} disabled{% endif %}>{% if snap.running %}Checking…{% else %}Check now{% endif %}</button></form>
+  </div>
+</header>
+<main>
+{% if check == "busy" %}
+<p class="banner">A check is running, or one ended less than a minute ago. Try again shortly.</p>
+{% endif %}
+{% if snap.running %}
+<p class="banner">A check is running. This page reloads every 5 seconds until it is done.</p>
+{% endif %}
+{% if snap.error %}
+<div class="banner error">
+  <strong>The latest check failed</strong> <span title="{{ snap.failed_at|clock }}">{{ snap.failed_at|ago }}</span>:
+  <pre>{{ snap.error }}</pre>
+  {% if snap.report %}Below are the results of the check before, from {{ snap.finished|clock }}.{% endif %}
+</div>
+{% endif %}
+{% if snap.report and not snap.report.complete %}
+<p class="banner warning"><strong>Incomplete:</strong> {{ snap.report.exceptions|join(", ") }} could not be read, so their rules were skipped. <a href="{{ prefix }}/findings?status=unavailable">Why</a></p>
+{% endif %}
+{% block content %}{% endblock %}
+</main>
+<footer>Oneglass {{ version }} · read-only: it never changes anything in the systems it reads</footer>
+</body>
+</html>

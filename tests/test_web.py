@@ -1,0 +1,344 @@
+"""The web view: pages, filters, Check now, failed checks, escaping, and oneglass serve."""
+
+import asyncio
+import threading
+import time
+from collections.abc import Callable
+from typing import Any
+
+import httpx
+import pytest
+import uvicorn
+from fastapi import FastAPI
+from typer.testing import CliRunner
+
+from oneglass.adapters.demo import demo_config
+from oneglass.cli import app as cli
+from oneglass.config import Config, ConfigError
+from oneglass.web import Checker, create_app
+from oneglass.web.app import ago
+
+
+def call(app: FastAPI, method: str, path: str, **kwargs: Any) -> httpx.Response:
+    """One request to the app, in memory (lifespan not run: tests check by hand)."""
+
+    async def go() -> httpx.Response:
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
+            return await client.request(method, path, **kwargs)
+
+    return asyncio.run(go())
+
+
+class Clock:
+    def __init__(self) -> None:
+        self.now = 1_000_000.0
+
+    def __call__(self) -> float:
+        return self.now
+
+
+def checked(load: Callable[[], Config] = demo_config, **kwargs: Any) -> tuple[Checker, FastAPI]:
+    """A checker that has run one check, and the app around it."""
+    checker = Checker(load, interval=900, **kwargs)
+    checker.check()
+    return checker, create_app(checker, background=False)
+
+
+def page(path: str, app: FastAPI | None = None) -> str:
+    if app is None:
+        app = checked()[1]
+    response = call(app, "GET", path)
+    assert response.status_code == 200
+    return response.text
+
+
+def records(source: list[dict[str, Any]], target: str = "test-records") -> Config:
+    return Config.model_validate(
+        {
+            "source": "netbox",
+            "systems": {
+                "netbox": {"type": "test-records", "options": {"records": source}},
+                "wazuh": {"type": target, "options": {"records": []}},
+            },
+            "rules": [{"id": "agent", "require": {"system": "wazuh"}}],
+        }
+    )
+
+
+def test_before_the_first_check() -> None:
+    app = create_app(Checker(demo_config, interval=900), background=False)
+    text = page("/", app)
+    assert "No results yet" in text
+    assert '<meta http-equiv="refresh" content="5">' in text
+    assert "No results yet" in page("/machines", app)
+
+
+def test_the_overview() -> None:
+    text = page("/")
+    assert '<span class="n">8</span>machines' in text
+    assert '<span class="n">5</span>errors' in text
+    assert '<span class="n">2</span>warnings' in text
+    assert "wazuh-agent-active" in text
+    assert "/findings?rule=wazuh-agent-active&amp;status=missing" in text
+    assert "2 records</a> in other systems" in text
+    assert "http-equiv" not in text  # nothing running: no reloading
+
+
+def test_the_machines_table() -> None:
+    text = page("/machines")
+    assert "8 of 8 machines" in text
+    assert "/machine?id=netbox/vm%3A21" in text
+    # test-01 is not in production: no rule applies to it
+    assert 'title="the rule does not apply to this machine">–</span>' in text
+    assert 'title="no record in wazuh">missing</span>' in text
+
+
+def test_the_machines_filters() -> None:
+    app = checked()[1]
+    gaps = page("/machines?gaps=true", app)
+    assert "4 of 8 machines" in gaps
+    assert ">db-02.example.net</a>" in gaps
+    assert ">web-01.example.net</a>" not in gaps
+    by_ip = page("/machines?q=192.0.2.21", app)
+    assert "1 of 8 machines" in by_ip
+    assert "db-01.example.net" in by_ip
+    assert "0 of 8 machines" in page("/machines?source=elsewhere", app)
+
+
+def test_one_machine() -> None:
+    text = page("/machine?id=netbox/vm:21")
+    assert "<h1>db-01.example.net</h1>" in text
+    assert "Seen in" in text
+    assert "Could be this machine, or another" in text
+    assert "conflicting evidence: name says db-01.example.net, ip says web-01.example.net" in text
+    assert "<dt>role</dt><dd>prod</dd>" in text
+
+
+def test_an_unknown_machine() -> None:
+    response = call(checked()[1], "GET", "/machine?id=netbox/vm:999")
+    assert response.status_code == 404
+    assert "No such machine" in response.text
+
+
+def test_findings_and_their_filters() -> None:
+    app = checked()[1]
+    gaps = page("/findings", app)
+    assert "7 findings" in gaps  # gaps only, by default
+    assert '<a href="/machine?id=netbox/vm%3A21">db-01.example.net</a>' in gaps
+    assert "23 findings" in page("/findings?ok=true", app)
+    unhealthy = page("/findings?status=unhealthy", app)
+    assert "1 findings" in unhealthy
+    assert "db-02.example.net" in unhealthy
+    assert "2 findings" in page("/findings?severity=warning", app)
+    assert "1 findings" in page("/findings?rule=itop-ci-exists", app)
+    assert "0 findings" in page("/findings?q=nothing-like-this", app)
+
+
+def test_orphans() -> None:
+    app = checked()[1]
+    text = page("/orphans", app)
+    assert "old-build-box" in text
+    assert "staging-old.example.net" in text
+    only = page("/orphans?q=old-build", app)
+    assert "1 records" in only
+    assert "staging-old" not in only
+
+
+def test_whatever_the_systems_report_is_escaped() -> None:
+    evil = {"native_id": "1", "name": "<script>alert(1)</script>", "attributes": {"x": '"><b>'}}
+    checker, app = checked(lambda: records([evil]))
+    for path in ("/machines", "/machine?id=netbox/1", "/findings"):
+        text = page(path, app)
+        assert "<script>" not in text
+        assert "&lt;script&gt;" in text
+    assert '"><b>' not in page("/machine?id=netbox/1", app)
+
+
+def test_check_now_starts_a_check_and_then_waits_for_the_cooldown() -> None:
+    clock = Clock()
+    checker, app = checked(clock=clock)
+    clock.now += 61
+    response = call(app, "POST", "/check")
+    assert (response.status_code, response.headers["location"]) == (303, "/?check=started")
+    assert checker.snapshot.running
+    # a second click while it runs
+    assert call(app, "POST", "/check").headers["location"] == "/?check=busy"
+    checker.check()
+    clock.now += 30
+    assert call(app, "POST", "/check").headers["location"] == "/?check=busy"
+    assert "less than a minute ago" in page("/?check=busy", app)
+
+
+def test_check_now_refuses_other_sites() -> None:
+    clock = Clock()
+    checker, app = checked(clock=clock)
+    clock.now += 61
+    response = call(app, "POST", "/check", headers={"sec-fetch-site": "cross-site"})
+    assert response.status_code == 403
+    assert not checker.snapshot.running
+
+
+def test_a_running_check_reloads_the_page() -> None:
+    clock = Clock()
+    checker, app = checked(clock=clock)
+    clock.now += 61
+    checker.request()
+    text = page("/", app)
+    assert '<meta http-equiv="refresh" content="5">' in text
+    assert "Checking…</button>" in text
+
+
+def test_a_failed_check_keeps_the_last_results() -> None:
+    configs: list[Callable[[], Config]] = [demo_config]
+
+    def load() -> Config:
+        if not configs:
+            raise ConfigError("invalid config oneglass.yaml:\n  rules.0.id: Field required")
+        return configs.pop()()
+
+    checker, app = checked(load)
+    checker.check()
+    text = page("/", app)
+    assert "The latest check failed" in text
+    assert "rules.0.id: Field required" in text
+    assert "Below are the results of the check before" in text
+    assert '<span class="n">8</span>machines' in text
+
+
+def test_a_source_that_cannot_be_read_before_any_result() -> None:
+    config = records([])
+    config.systems["netbox"].type = "test-broken"
+    text = page("/", checked(lambda: config)[1])
+    assert "No results yet" in text
+    assert "source &#39;netbox&#39; could not be read: ConnectionError: connection refused" in text
+
+
+def test_a_system_that_cannot_be_read() -> None:
+    app = checked(lambda: records([{"native_id": "1", "name": "web-01"}], "test-broken"))[1]
+    overview = page("/", app)
+    assert "<strong>Incomplete:</strong> wazuh could not be read" in overview
+    assert "skipped: wazuh could not be read" in overview
+    assert 'title="wazuh could not be read">?</span>' in page("/machines", app)
+
+
+def test_unexpected_errors_are_one_line_without_a_traceback() -> None:
+    def load() -> Config:
+        raise KeyError("boom")
+
+    text = page("/", checked(load)[1])
+    assert "unexpected error: KeyError: &#39;boom&#39;" in text
+    assert "Traceback" not in text
+
+
+def test_every_answer_has_the_security_headers() -> None:
+    app = checked()[1]
+    for path in ("/", "/static/style.css", "/machine?id=nope"):
+        headers = call(app, "GET", path).headers
+        assert "default-src 'none'" in headers["content-security-policy"]
+        assert headers["x-content-type-options"] == "nosniff"
+        assert headers["x-frame-options"] == "DENY"
+
+
+def test_head_for_uptime_checks_and_a_favicon() -> None:
+    app = checked()[1]
+    assert call(app, "HEAD", "/").status_code == 200
+    icon = call(app, "GET", "/favicon.ico")
+    assert (icon.status_code, icon.headers["content-type"]) == (200, "image/svg+xml")
+
+
+def test_no_api_docs() -> None:
+    app = checked()[1]
+    for path in ("/docs", "/redoc", "/openapi.json"):
+        assert call(app, "GET", path).status_code == 404
+
+
+def test_a_url_prefix_for_a_reverse_proxy() -> None:
+    clock = Clock()
+    checker = Checker(demo_config, interval=900, clock=clock)
+    checker.check()
+    clock.now += 61
+    app = create_app(checker, url_prefix="/oneglass", background=False)
+    text = page("/", app)
+    assert 'href="/oneglass/static/style.css"' in text
+    assert 'href="/oneglass/machines"' in text
+    assert call(app, "POST", "/check").headers["location"] == "/oneglass/?check=started"
+
+
+def test_checks_run_in_the_background_until_stopped() -> None:
+    calls: list[float] = []
+
+    def load() -> Config:
+        calls.append(time.monotonic())
+        return demo_config()
+
+    checker = Checker(load, interval=3600, cooldown=0)
+    checker.start()
+    try:
+        wait_for(lambda: checker.snapshot.report is not None and not checker.snapshot.running)
+        assert checker.request()
+        wait_for(lambda: len(calls) == 2 and not checker.snapshot.running)
+    finally:
+        checker.stop()
+    assert not any(thread.name == "oneglass-checks" for thread in threading.enumerate())
+
+
+def wait_for(condition: Callable[[], bool]) -> None:
+    deadline = time.monotonic() + 10
+    while not condition():
+        assert time.monotonic() < deadline, "timed out"
+        time.sleep(0.01)
+
+
+def test_ago() -> None:
+    now = time.time()
+    assert [ago(None), ago(now - 30), ago(now - 600), ago(now - 7200), ago(now - 3 * 86400)] == [
+        "",
+        "just now",
+        "10 min ago",
+        "2 h ago",
+        "3 days ago",
+    ]
+
+
+@pytest.fixture
+def served(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
+    """What oneglass serve hands to uvicorn, instead of serving."""
+    seen: dict[str, Any] = {}
+
+    def run(app: Any, **kwargs: Any) -> None:
+        seen.update(kwargs, app=app)
+
+    monkeypatch.setattr(uvicorn, "run", run)
+    return seen
+
+
+def test_serve_listens_on_localhost_by_default(served: dict[str, Any]) -> None:
+    result = CliRunner().invoke(cli, ["serve", "--demo"])
+    assert result.exit_code == 0
+    assert (served["host"], served["port"]) == ("127.0.0.1", 8080)
+    assert isinstance(served["app"], FastAPI)
+    assert "Oneglass on http://127.0.0.1:8080/, a check every 15 min" in result.stderr
+    assert "warning" not in result.stderr
+
+
+def test_serve_warns_when_it_listens_elsewhere(served: dict[str, Any]) -> None:
+    result = CliRunner().invoke(cli, ["serve", "--demo", "--host", "0.0.0.0", "--port", "9000"])
+    assert result.exit_code == 0
+    assert "warning: listening on 0.0.0.0: the web view has no login of its own" in result.stderr
+
+
+def test_serve_stops_on_a_broken_config(
+    served: dict[str, Any], write_config: Callable[[str], Any]
+) -> None:
+    result = CliRunner().invoke(cli, ["serve", "--config", str(write_config("source: [\n"))])
+    assert result.exit_code == 2
+    assert result.stderr.startswith("error: cannot parse")
+    assert served == {}
+
+
+def test_serve_checks_the_url_prefix(served: dict[str, Any]) -> None:
+    result = CliRunner().invoke(cli, ["serve", "--demo", "--url-prefix", "/a b"])
+    assert result.exit_code == 2
+    assert "--url-prefix must be a path such as /oneglass" in result.stderr
+    assert served == {}
