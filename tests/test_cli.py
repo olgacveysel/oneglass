@@ -204,3 +204,70 @@ def test_demo_and_config_together_is_an_error(write_config: WriteConfig) -> None
 def test_tracebacks_never_show_local_variables() -> None:
     # locals can hold tokens; do not depend on Typer's default
     assert app.pretty_exceptions_show_locals is False
+
+
+# --- oneglass show ---------------------------------------------------------------------------
+
+
+def show(*args: str) -> Result:
+    return CliRunner().invoke(app, ["show", *args], env={"COLUMNS": "200"})
+
+
+def test_show_lists_what_one_system_returns() -> None:
+    result = show("wazuh", "--demo")
+    assert result.exit_code == 0
+    assert "WEB-01" in result.stdout
+    assert "disconnected" in result.stdout
+    assert "8 records from wazuh (demo-wazuh)" in result.stdout
+
+
+def test_show_json_has_every_field() -> None:
+    result = show("netbox", "--demo", "--format", "json")
+    assert result.exit_code == 0
+    data = json.loads(result.stdout)
+    assert (data["system"], data["type"], data["count"]) == ("netbox", "demo-source", 8)
+    first = data["records"][0]
+    assert first["native_id"] == "vm:11"
+    assert first["ips"] == ["192.0.2.11"]
+    assert first["attributes"]["role"] == "prod"
+
+
+def test_show_an_unknown_system() -> None:
+    result = show("ghost", "--demo")
+    assert result.exit_code == 2
+    assert result.stderr == (
+        "error: no system 'ghost' in the config; there are icinga, itop, netbox, wazuh\n"
+    )
+
+
+def test_show_a_system_that_cannot_be_read(write_config: WriteConfig) -> None:
+    result = show("wazuh", "--config", str(write_config(BROKEN_TARGET)))
+    assert result.exit_code == 2
+    assert result.stderr == "error: wazuh could not be read: ConnectionError: connection refused\n"
+    assert "Traceback" not in result.stderr
+
+
+def test_show_with_debug_prints_the_traceback(write_config: WriteConfig) -> None:
+    result = show("wazuh", "--config", str(write_config(BROKEN_TARGET)), "--debug")
+    assert result.exit_code == 2
+    assert "Traceback" in result.stderr
+
+
+def test_show_only_builds_the_system_it_shows(write_config: WriteConfig) -> None:
+    # another system with options its adapter rejects does not get in the way
+    text = BROKEN_TARGET.replace("type: test-broken", "type: test-bad-options")
+    result = show("icinga", "--config", str(write_config(text)))
+    assert result.exit_code == 0
+    assert "records from icinga (demo-icinga)" in result.stdout
+
+
+def test_show_says_when_a_system_returns_nothing(write_config: WriteConfig) -> None:
+    result = show("netbox", "--config", str(write_config(EMPTY_SOURCE)))
+    assert result.exit_code == 0
+    assert "0 records from netbox (test-empty)" in result.stdout
+    assert "an account that may not see anything" in result.stdout
+
+
+def test_show_needs_config_or_demo() -> None:
+    assert show("wazuh").exit_code == 2
+    assert show("wazuh", "--demo", "--config", "x.yaml").exit_code == 2
