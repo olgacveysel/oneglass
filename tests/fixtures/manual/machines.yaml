@@ -1,0 +1,15 @@
+# Machines no platform reports: physical servers, VMs on a platform Oneglass does not read.
+machines:
+  - name: backup-srv-01.example.net
+    kind: bare-metal
+    ips: [203.0.113.41]
+    macs: ["0C:C4:7A:AA:BB:01"]
+    attributes: {location: fsn-dc1, role: backup}
+
+  - name: backend-02.example.net
+    ips: [192.0.2.42]
+
+  - name: legacy-vm-07
+    kind: vm
+    running: false
+    attributes: {platform: vmware}

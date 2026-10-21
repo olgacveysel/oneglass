@@ -178,7 +178,7 @@ def load_config(path: Path) -> Config:
     except UnicodeDecodeError as exc:
         raise ConfigError(f"cannot read {path}: it is not UTF-8 text; save it as UTF-8") from exc
     except yaml.YAMLError as exc:
-        raise ConfigError(f"cannot parse {path}: {_yaml_problem(exc)}") from exc
+        raise ConfigError(f"cannot parse {path}: {describe_yaml_error(exc)}") from exc
     if data is None:
         raise ConfigError(f"invalid config {path}: the file is empty")
     try:
@@ -199,7 +199,7 @@ def _resolve_file_options(config: Config, folder: Path) -> None:
                 system.options[key] = str(resolved if resolved.is_absolute() else folder / resolved)
 
 
-def _yaml_problem(exc: yaml.YAMLError) -> str:
+def describe_yaml_error(exc: yaml.YAMLError) -> str:
     # str(exc) quotes the broken line, which could hold a pasted secret: give the position only
     if isinstance(exc, yaml.MarkedYAMLError) and exc.problem_mark is not None:
         mark = exc.problem_mark

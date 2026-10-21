@@ -26,3 +26,4 @@ names and documentation-only addresses (192.0.2.0/24, 203.0.113.0/24, 2001:db8::
 - `icinga2/`: Icinga 2 REST API `GET /v1/objects/hosts` and its error answers, shaped after
   https://icinga.com/docs/icinga-2/latest/doc/12-icinga2-api/ and the v2.16.5 source (October
   2026). Numbers are floats, as Icinga sends them.
+- `manual/`: a hand-written machines file for the `manual` adapter (the format is Oneglass's own).
