@@ -241,6 +241,63 @@ def test_every_answer_has_the_security_headers() -> None:
         assert headers["x-frame-options"] == "DENY"
 
 
+PROMETHEUS_TEXT = "text/plain; version=0.0.4; charset=utf-8"
+
+
+def test_metrics_for_prometheus() -> None:
+    clock = Clock()
+    checker, app = checked(clock=clock)
+    response = call(app, "GET", "/metrics")
+    assert (response.status_code, response.headers["content-type"]) == (200, PROMETHEUS_TEXT)
+    lines = response.text.splitlines()
+    assert "oneglass_run_complete 1" in lines
+    assert "oneglass_last_run_timestamp_seconds 1000000.0" in lines
+    assert "oneglass_check_duration_seconds 0.0" in lines
+    assert 'oneglass_source_machines{source="netbox"} 8' in lines
+    assert (
+        'oneglass_gap{rule="itop-ci-exists",system="itop",asset="db-02.example.net",'
+        'status="missing",severity="error"} 1'
+    ) in lines
+
+
+def test_metrics_before_the_first_check() -> None:
+    app = create_app(Checker(demo_config, interval=900), background=False)
+    response = call(app, "GET", "/metrics")
+    # no data yet, not a failure: Prometheus marks the scrape down until the first check ends
+    assert response.status_code == 503
+    assert "oneglass_run_complete" not in response.text
+
+
+def test_metrics_after_a_failed_check_do_not_repeat_old_results() -> None:
+    configs: list[Callable[[], Config]] = [demo_config]
+
+    def load() -> Config:
+        if not configs:
+            raise ConfigError("invalid config oneglass.yaml:\n  rules.0.id: Field required")
+        return configs.pop()()
+
+    clock = Clock()
+    checker, app = checked(load, clock=clock)
+    clock.now += 900
+    checker.check()
+    # like a cron run that stopped: the old gaps must not look current
+    assert call(app, "GET", "/metrics").text == (
+        "# HELP oneglass_run_complete 1 if every system could be read, 0 if not.\n"
+        "# TYPE oneglass_run_complete gauge\n"
+        "oneglass_run_complete 0\n"
+        "# HELP oneglass_last_run_timestamp_seconds When the run ended, in seconds since 1970.\n"
+        "# TYPE oneglass_last_run_timestamp_seconds gauge\n"
+        "oneglass_last_run_timestamp_seconds 1000900.0\n"
+    )
+
+
+def test_metrics_of_an_incomplete_check() -> None:
+    app = checked(lambda: records([{"native_id": "1", "name": "web-01"}], "test-broken"))[1]
+    lines = call(app, "GET", "/metrics").text.splitlines()
+    assert "oneglass_run_complete 0" in lines
+    assert 'oneglass_system_up{system="wazuh"} 0' in lines
+
+
 def test_head_for_uptime_checks_and_a_favicon() -> None:
     app = checked()[1]
     assert call(app, "HEAD", "/").status_code == 200

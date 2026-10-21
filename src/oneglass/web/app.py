@@ -25,6 +25,7 @@ from fastapi.templating import Jinja2Templates
 from .. import __version__
 from ..config import Config
 from ..engine import Report, describe, why_empty
+from ..metrics import exposition, failed_run
 from ..models import Finding, Severity, Status
 from .checker import Checker
 
@@ -39,6 +40,7 @@ HEADERS = {
     "X-Frame-Options": "DENY",
     "Referrer-Policy": "no-referrer",
 }
+PROMETHEUS_TEXT = "text/plain; version=0.0.4; charset=utf-8"
 
 # What a cell of the machines table says: a finding's status, or why there is none
 CELLS = {
@@ -125,6 +127,18 @@ def create_app(checker: Checker, *, url_prefix: str = "", background: bool = Tru
         if snap.report is None or snap.config is None:
             return None
         return snap.report, snap.config
+
+    @app.get("/metrics")
+    def metrics() -> PlainTextResponse:
+        """The latest check for Prometheus, as check --format prometheus writes it."""
+        snap = checker.snapshot
+        if snap.error:  # like a cron run that stopped: old gaps must not look current
+            text = failed_run(snap.failed_at or time.time())
+        elif snap.report is not None and snap.config is not None and snap.finished is not None:
+            text = exposition(snap.report, snap.config, snap.finished, snap.duration)
+        else:  # no data yet: the scrape fails (up 0) until the first check ends
+            return PlainTextResponse("no check has finished yet\n", 503)
+        return PlainTextResponse(text, media_type=PROMETHEUS_TEXT)
 
     @app.get("/favicon.ico")
     def favicon() -> FileResponse:  # browsers ask for it whatever the page says
