@@ -240,6 +240,27 @@ def test_show_an_unknown_system() -> None:
     )
 
 
+def test_show_finds_a_machines_file_next_to_the_config(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # cron or a service runs Oneglass from another folder
+    folder = tmp_path / "etc"
+    folder.mkdir()
+    (folder / "machines.yaml").write_text(
+        "machines:\n  - {name: backup-srv-01, ips: [203.0.113.41]}\n", encoding="utf-8"
+    )
+    config = folder / "oneglass.yaml"
+    config.write_text(
+        "source: manual\nsystems:\n  manual: {type: manual, options: {file: machines.yaml}}\n",
+        encoding="utf-8",
+    )
+    monkeypatch.chdir(tmp_path)
+    result = show("manual", "--config", str(config))
+    assert result.exit_code == 0
+    assert "backup-srv-01" in result.stdout
+    assert "1 record from manual (manual)." in result.stdout
+
+
 def test_show_a_system_that_cannot_be_read(write_config: WriteConfig) -> None:
     result = show("wazuh", "--config", str(write_config(BROKEN_TARGET)))
     assert result.exit_code == 2

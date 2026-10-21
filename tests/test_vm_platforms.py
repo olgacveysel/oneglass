@@ -1,6 +1,7 @@
 """End to end: every VM platform together as the source (Harvester, XCP-ng through Xen
-Orchestra, Hetzner Cloud), checked against Icinga, Prometheus (node_exporter, mysqld_exporter),
-Wazuh and iTop, with rules for running VMs, for database servers and for every VM."""
+Orchestra, Hetzner Cloud) plus machines listed by hand (physical servers), checked against
+Icinga, Prometheus (node_exporter, mysqld_exporter), Wazuh and iTop, with rules for running
+machines, for database servers and for every machine."""
 
 import json
 import logging
@@ -16,6 +17,7 @@ from oneglass.engine import run
 from oneglass.models import Status
 
 FIXTURES = Path(__file__).parent / "fixtures"
+MACHINES = FIXTURES / "manual" / "machines.yaml"
 HARVESTER = "https://192.0.2.100:6443"
 XOA = "https://xoa.example.net"
 HCLOUD = "https://api.hetzner.cloud/v1"
@@ -33,8 +35,9 @@ def config() -> Config:
     login = {"username": "oneglass", "password_env": "PASSWORD"}
     return Config.model_validate(
         {
-            "source": ["harvester", "xcpng", "hcloud"],
+            "source": ["harvester", "xcpng", "hcloud", "manual"],
             "systems": {
+                "manual": {"type": "manual", "options": {"file": str(MACHINES)}},
                 "harvester": {
                     "type": "harvester",
                     "options": {"url": HARVESTER, "token_env": "HARVESTER_TOKEN"},
@@ -128,14 +131,18 @@ def test_every_vm_platform_together_against_icinga(caplog: pytest.LogCaptureFixt
     with respx.mock(assert_all_called=True) as router, caplog.at_level(logging.WARNING):
         serve(router)
         report = run(config())
-    assert report.sources == {"harvester": 3, "xcpng": 3, "hcloud": 3}
+    assert report.sources == {"harvester": 3, "xcpng": 3, "hcloud": 3, "manual": 3}
     assert {(f.rule_id, f.asset, f.status) for f in report.findings} == {
-        # running VMs only: db-01 (off), db-02 (halted), db-03 (stopped), build-07 are not checked
+        # running machines only: db-01 (off), db-02 (halted), db-03 (stopped), build-07 and
+        # legacy-vm-07 (running: false in the machines file) are not checked
         ("monitored", "web-01.example.net", Status.OK),
         ("monitored", "web-02.example.net", Status.MISSING),
         ("monitored", "build-agent-3", Status.MISSING),
         ("monitored", "web-03", Status.MISSING),
         ("monitored", "k8s-node-1", Status.MISSING),
+        # a physical server only the machines file lists, which Icinga knows (down, but there)
+        ("monitored", "backend-02.example.net", Status.OK),
+        ("monitored", "backup-srv-01.example.net", Status.MISSING),
         # database servers, by name, on all three platforms
         ("database", "db-01", Status.OK),
         ("database", "db-02", Status.MISSING),
@@ -146,6 +153,8 @@ def test_every_vm_platform_together_against_icinga(caplog: pytest.LogCaptureFixt
         ("node-exporter", "build-agent-3", Status.MISSING),
         ("node-exporter", "web-03", Status.UNHEALTHY),
         ("node-exporter", "k8s-node-1", Status.MISSING),
+        ("node-exporter", "backend-02.example.net", Status.MISSING),
+        ("node-exporter", "backup-srv-01.example.net", Status.MISSING),
         # an active Wazuh agent on running VMs: web-01 is found by IP, k8s-node-1 by name (its
         # NAT address is shared with k8s-node-2, so not used)
         ("wazuh-agent", "web-01.example.net", Status.OK),
@@ -153,7 +162,9 @@ def test_every_vm_platform_together_against_icinga(caplog: pytest.LogCaptureFixt
         ("wazuh-agent", "build-agent-3", Status.UNHEALTHY),  # never connected
         ("wazuh-agent", "web-03", Status.MISSING),
         ("wazuh-agent", "k8s-node-1", Status.OK),
-        # a CI in iTop for every VM, running or not, in production or implementation
+        ("wazuh-agent", "backend-02.example.net", Status.MISSING),
+        ("wazuh-agent", "backup-srv-01.example.net", Status.MISSING),
+        # a CI in iTop for every machine, running or not, in production or implementation
         ("in-itop", "web-01.example.net", Status.OK),
         ("in-itop", "web-02.example.net", Status.UNHEALTHY),  # its CI is obsolete
         ("in-itop", "db-01", Status.OK),
@@ -163,6 +174,9 @@ def test_every_vm_platform_together_against_icinga(caplog: pytest.LogCaptureFixt
         ("in-itop", "build-agent-3", Status.MISSING),
         ("in-itop", "web-03", Status.MISSING),
         ("in-itop", "k8s-node-1", Status.MISSING),
+        ("in-itop", "backend-02.example.net", Status.MISSING),
+        ("in-itop", "backup-srv-01.example.net", Status.MISSING),
+        ("in-itop", "legacy-vm-07", Status.MISSING),
         # mysql-exporter: every database VM in the fixtures is stopped, so none is required
     }
     assert "two sources" not in caplog.text

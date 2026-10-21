@@ -135,7 +135,8 @@ def show(
         typer.echo(json.dumps(answer, indent=2))
         return
     _print_records(records)
-    summary = f"\n{len(records)} records from {system} ({kind})."
+    noun = "record" if len(records) == 1 else "records"
+    summary = f"\n{len(records)} {noun} from {system} ({kind})."
     if not records:
         summary += (
             " Is that expected? Some systems answer an account that may not see anything with "
