@@ -85,6 +85,15 @@ never look current. In Grafana, for example:
 
 Prometheus keeps the history, so you can see coverage over time.
 
+**A ready dashboard:** [grafana/oneglass.json](grafana/oneglass.json), for Grafana 12 and newer.
+In Grafana, Dashboards → New → Import, and upload the file. It shows the status of the checks,
+coverage per rule now and over time, a table of what is missing and one of warnings, and which
+systems could be read. It uses your first Prometheus data source (its Data source menu picks
+another). The machines in its tables link to the web view, at http://127.0.0.1:8080 unless you
+set your address in its Oneglass web view box and save the dashboard with that value. Importing
+a newer version replaces it. To manage it through files instead:
+[grafana/provisioning.yaml](grafana/provisioning.yaml).
+
 ## How it works
 
 1. **Adapters** read one system each and return normalized records.

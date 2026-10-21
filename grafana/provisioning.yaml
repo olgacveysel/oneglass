@@ -1,0 +1,19 @@
+# Grafana provisioning for the Oneglass dashboard, for teams that manage Grafana through files.
+# Most teams import grafana/oneglass.json by hand instead (see the README).
+#
+# Copy this file to Grafana's provisioning folder, under dashboards/ (Linux packages:
+# /etc/grafana/provisioning/dashboards/oneglass.yaml), and oneglass.json to the path below.
+# Grafana reads it at start, then every minute. The dashboard uses the first Prometheus data
+# source unless you pick another in its Data source menu.
+apiVersion: 1
+providers:
+  - name: oneglass
+    orgId: 1
+    folder: Oneglass
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 60
+    allowUiUpdates: false                       # the file wins; change the file, not the UI
+    options:
+      path: /var/lib/grafana/dashboards/oneglass  # absolute: Grafana resolves relative paths
+                                                  # against the folder it was started in

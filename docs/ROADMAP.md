@@ -23,9 +23,10 @@ docs/deploy.md. Next: HTMX for filters without reloading, the aliases file workf
 this ambiguous? add this alias"), editing the machines file from the browser, a Textual TUI.
 
 ## M3: wider coverage and packaging
-More sources and targets (Atlassian Assets, Harvester/Proxmox/libvirt, Zabbix, backup freshness).
-Dockerfile, then a `docker-compose.yml` with Oneglass + Prometheus + Grafana and a ready dashboard,
-plus a mock-data mode so `docker compose up` works with no real systems.
+Done: a ready Grafana dashboard (grafana/oneglass.json, Grafana 12 and newer). Next: more
+sources and targets (Atlassian Assets, Proxmox/libvirt, Zabbix, backup freshness). Dockerfile,
+then a `docker-compose.yml` with Oneglass + Prometheus + Grafana and the dashboard, using the
+demo data so `docker compose up` works with no real systems.
 
 ## M4: community
 Plugin entry points so third parties can ship adapters. Contributor guide. Optional: results from a
