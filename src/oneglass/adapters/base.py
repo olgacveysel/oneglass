@@ -72,7 +72,7 @@ def read_secret(system: str, name: str, env: str | None, file: Path | None) -> S
         return SecretStr(value)
     if file is not None:
         try:
-            value = file.read_text(encoding="utf-8").strip()
+            value = file.read_text(encoding="utf-8-sig").strip()  # utf-8-sig: drop a BOM
         except UnicodeDecodeError as exc:
             raise AdapterError(system, f"{name}_file {file} is not UTF-8 text") from exc
         except OSError as exc:

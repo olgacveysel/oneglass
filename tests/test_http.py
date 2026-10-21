@@ -590,3 +590,11 @@ def test_a_token_in_its_own_header_never_shows(mock: respx.MockRouter) -> None:
     mock.get("/api/x/").mock(side_effect=httpx.ConnectError(f"proxy: {TOKEN}"))
     with Api("netbox", options(), token_header="Auth-Token") as client:
         assert TOKEN not in error_of(lambda: client.get("/api/x/"))
+
+
+def test_a_secret_file_with_a_byte_order_mark(tmp_path: Path) -> None:
+    # Windows PowerShell 5.1 writes one (Set-Content -Encoding utf8); it is not part of the secret
+    secret = tmp_path / "token"
+    secret.write_bytes(b"\xef\xbb\xbf" + TOKEN.encode() + b"\r\n")
+    found = read_secret("netbox", "token", None, secret)
+    assert found is not None and found.get_secret_value() == TOKEN
