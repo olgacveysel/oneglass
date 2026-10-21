@@ -264,3 +264,33 @@ rules:
         ("b", "db-01.example.net"),
         ("b", "vault-01.example.net"),
     }
+
+
+def test_relative_file_options_are_relative_to_the_config_file(tmp_path: Path) -> None:
+    # cron or a service may run Oneglass from another folder
+    folder = tmp_path / "etc"
+    folder.mkdir()
+    path = folder / "oneglass.yaml"
+    path.write_text(
+        "source: nb\n"
+        "systems:\n"
+        "  nb: {type: manual, options: {file: machines.yaml}}\n"
+        "  hc: {type: hetzner-cloud, options: {token_file: secrets/hcloud, ca_file: ca/x.crt}}\n",
+        encoding="utf-8",
+    )
+    systems = load_config(path).systems
+    assert systems["nb"].options["file"] == str(folder / "machines.yaml")
+    assert systems["hc"].options["token_file"] == str(folder / "secrets" / "hcloud")
+    assert systems["hc"].options["ca_file"] == str(folder / "ca" / "x.crt")
+
+
+def test_a_home_folder_in_a_file_option(write_config: WriteConfig) -> None:
+    text = "source: nb\nsystems:\n  nb: {type: manual, options: {file: ~/machines.yaml}}\n"
+    options = load_config(write_config(text)).systems["nb"].options
+    assert options["file"] == str(Path.home() / "machines.yaml")
+
+
+def test_absolute_file_options_stay_as_they_are(write_config: WriteConfig, tmp_path: Path) -> None:
+    absolute = str(tmp_path / "machines.yaml")
+    text = f"source: nb\nsystems:\n  nb: {{type: manual, options: {{file: '{absolute}'}}}}\n"
+    assert load_config(write_config(text)).systems["nb"].options["file"] == absolute

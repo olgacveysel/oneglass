@@ -182,9 +182,21 @@ def load_config(path: Path) -> Config:
     if data is None:
         raise ConfigError(f"invalid config {path}: the file is empty")
     try:
-        return Config.model_validate(data)
+        config = Config.model_validate(data)
     except ValidationError as exc:
         raise ConfigError(f"invalid config {path}:\n{describe_errors(exc)}") from exc
+    _resolve_file_options(config, path.parent)
+    return config
+
+
+def _resolve_file_options(config: Config, folder: Path) -> None:
+    """File options (file, token_file, ca_file, ...) relative to the config file, not to the
+    folder Oneglass runs in, which differs under cron or a service; ~ is the home folder."""
+    for system in config.systems.values():
+        for key, value in system.options.items():
+            if (key == "file" or key.endswith("_file")) and isinstance(value, str) and value:
+                resolved = Path(value).expanduser()
+                system.options[key] = str(resolved if resolved.is_absolute() else folder / resolved)
 
 
 def _yaml_problem(exc: yaml.YAMLError) -> str:
