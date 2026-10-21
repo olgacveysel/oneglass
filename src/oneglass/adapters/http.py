@@ -117,7 +117,10 @@ class Api:
         *,
         scheme: str = "Bearer",
         basic: tuple[str, SecretStr] | None = None,
+        token_header: str | None = None,
     ) -> None:
+        """scheme: how the token goes in Authorization (Bearer, Token). token_header: a header
+        of its own for the token instead, without scheme (iTop: Auth-Token)."""
         self.system = system
         self.timeout = options.timeout
         self._base = str(httpx.URL(options.url).copy_with(query=None, fragment=None))
@@ -126,7 +129,10 @@ class Api:
         headers = {"Accept": "application/json"}
         token = read_secret(system, "token", options.token_env, options.token_file)
         if token is not None:
-            headers["Authorization"] = f"{scheme} {self._reveal(token)}"
+            if token_header is not None:
+                headers[token_header] = self._reveal(token)
+            else:
+                headers["Authorization"] = f"{scheme} {self._reveal(token)}"
         auth = None
         if basic is not None:
             auth = httpx.BasicAuth(basic[0], self._reveal(basic[1]))

@@ -574,3 +574,19 @@ def test_by_offset_lets_the_adapter_check_each_page(mock: respx.MockRouter) -> N
             check=complete,
         )
         assert error_of(lambda: list(pages)) == "only part of the agents came back"
+
+
+def test_a_token_can_go_in_a_header_of_its_own(mock: respx.MockRouter) -> None:
+    # iTop takes a token as Auth-Token: <token>
+    route = mock.get("/api/x/").respond(200, json={})
+    with Api("netbox", options(), token_header="Auth-Token") as client:
+        client.get("/api/x/")
+    headers = route.calls.last.request.headers
+    assert headers["Auth-Token"] == TOKEN
+    assert "Authorization" not in headers
+
+
+def test_a_token_in_its_own_header_never_shows(mock: respx.MockRouter) -> None:
+    mock.get("/api/x/").mock(side_effect=httpx.ConnectError(f"proxy: {TOKEN}"))
+    with Api("netbox", options(), token_header="Auth-Token") as client:
+        assert TOKEN not in error_of(lambda: client.get("/api/x/"))
