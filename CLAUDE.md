@@ -146,9 +146,9 @@ docs/ROADMAP.md  milestones
 7. Add the system to `oneglass.example.yaml` comments and to README's supported list.
 
 Done: `hetzner-cloud`, `hetzner-robot`, `icinga2`, `xen-orchestra`, `harvester`, `prometheus`,
-`wazuh` and `itop` (their module docstrings record what was checked and when). Starting points for the next adapters. **Verify against the current official docs before
-implementing**; the NetBox notes were checked against NetBox 4.7.3 docs and source in October 2026,
-the others are from memory:
+`wazuh` and `itop` (their module docstrings record what was checked and when). Each was built
+from the system's current official docs, read first; do the same for every new adapter. Notes
+for the next one, checked against NetBox 4.7.3 docs and source in October 2026:
 - NetBox: `/api/virtualization/virtual-machines/` and `/api/dcim/devices/` (trailing slash, or a
   302). Tokens: `Bearer nbt_...` (v2, 4.5+) or `Token <key>` (v1, deprecated, gone in 5.0); a
   token's user without view rights gets 200 with an empty list. Paging: `next` link, `limit` is
