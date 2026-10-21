@@ -205,7 +205,7 @@ class Api:
             batch = self._list(page, items, path)
             yield from batch
             offset += len(batch)
-            count = _dig(page, total)
+            count = dig(page, total)
             # a server may return fewer than asked for (it caps the limit): go by the total
             if not batch or (isinstance(count, int) and offset >= count):
                 return
@@ -227,9 +227,56 @@ class Api:
         for _ in range(max_pages):
             page = self.get(path, {**(params or {}), "page": number, "per_page": per_page})
             yield from self._list(page, items, path)
-            number = _dig(page, next_page)
+            number = dig(page, next_page)
             if number is None:
                 return
+        raise self._error(f"GET {path}: still more pages after {max_pages}; paging does not end")
+
+    def by_continue(
+        self,
+        path: str,
+        *,
+        items: str = "items",
+        params: Mapping[str, Any] | None = None,
+        limit: int = 500,
+        max_pages: int = MAX_PAGES,
+    ) -> list[Any]:
+        """All items of a Kubernetes list, paged with limit and continue (Harvester). A continue
+        token expires after about 5 minutes (410); the list is then read once more from the
+        start, since continuing would mix two snapshots. That is why this returns a list."""
+        for _ in range(2):
+            found = self._one_pass(path, items, params, limit, max_pages)
+            if found is not None:
+                return found
+        raise self._error(
+            f"GET {path}: the list kept changing while it was read (continue token expired "
+            "twice); run again"
+        )
+
+    def _one_pass(
+        self,
+        path: str,
+        items: str,
+        params: Mapping[str, Any] | None,
+        limit: int,
+        max_pages: int,
+    ) -> list[Any] | None:
+        """One read of a Kubernetes list, or None if its continue token expired."""
+        found: list[Any] = []
+        token: str | None = None
+        for _ in range(max_pages):
+            query: dict[str, Any] = {**(params or {}), "limit": limit}
+            if token:
+                query["continue"] = token
+            page = self.get(path, query, accept={410} if token else ())
+            if token and (
+                page is None or (isinstance(page, dict) and page.get("kind") == "Status")
+            ):
+                return None
+            found += self._list(page, items, path)
+            token = dig(page, "metadata.continue") or None
+            if token is None:
+                return found
         raise self._error(f"GET {path}: still more pages after {max_pages}; paging does not end")
 
     def _request(self, method: str, path: str, accept: Collection[int], **kwargs: Any) -> Any:
@@ -283,7 +330,7 @@ class Api:
             raise self._error(f"{where} did not return JSON; check url") from exc
 
     def _list(self, page: Any, items: str, path: str) -> list[Any]:
-        found = _dig(page, items)
+        found = dig(page, items)
         if not isinstance(found, list):
             raise self._error(f"GET {path}: the answer has no list at '{items}'; check url")
         return found
@@ -324,7 +371,8 @@ class Api:
         return AdapterError(self.system, reason)
 
 
-def _dig(data: Any, dotted: str) -> Any:
+def dig(data: Any, dotted: str) -> Any:
+    """Follow a dotted path such as "meta.pagination.next_page"; None when a step is missing."""
     for key in dotted.split("."):
         if not isinstance(data, dict) or key not in data:
             return None

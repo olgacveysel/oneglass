@@ -21,6 +21,12 @@ systems:
   #   type: hetzner-robot
   #   options: {username: "#ws+XXXXXXXX", password_file: /run/secrets/hetzner-robot}
 
+  # Harvester VMs, with a read-only ServiceAccount token (see the adapter's docstring).
+  # harvester:
+  #   type: harvester
+  #   options: {url: "https://192.0.2.100:6443", ca_file: /etc/oneglass/harvester-ca.crt,
+  #             token_file: /etc/oneglass/harvester-token}
+
   # XCP-ng VMs, through Xen Orchestra, with a user that has the built-in "Read only" role.
   # xcpng:
   #   type: xen-orchestra

@@ -471,3 +471,58 @@ rules:
     result = CliRunner().invoke(app, ["check", "--config", str(write_config(text))])
     assert "warning: inventory: TLS verification is off (verify_tls: false)" in result.stderr
     assert TOKEN not in result.output
+
+
+# --- Kubernetes lists (Harvester) ------------------------------------------------------------
+
+EXPIRED = {
+    "kind": "Status",
+    "apiVersion": "v1",
+    "status": "Failure",
+    "reason": "Expired",
+    "code": 410,
+}
+
+
+def kubernetes_pages(expire: int) -> Callable[[httpx.Request], httpx.Response]:
+    """Two pages linked by a continue token; the first `expire` continued requests get 410."""
+    expired = {"left": expire}
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        if "continue" not in request.url.params:
+            return httpx.Response(200, json={"items": [{"n": 1}], "metadata": {"continue": "t1"}})
+        if expired["left"]:
+            expired["left"] -= 1
+            return httpx.Response(410, json=EXPIRED)
+        return httpx.Response(200, json={"items": [{"n": 2}], "metadata": {"continue": ""}})
+
+    return answer
+
+
+def test_by_continue_reads_every_page(mock: respx.MockRouter) -> None:
+    route = mock.get("/apis/kubevirt.io/v1/virtualmachines").mock(side_effect=kubernetes_pages(0))
+    with api() as client:
+        assert client.by_continue("/apis/kubevirt.io/v1/virtualmachines", limit=1) == [
+            {"n": 1},
+            {"n": 2},
+        ]
+    queries = [dict(c.request.url.params) for c in route.calls]
+    assert queries == [{"limit": "1"}, {"limit": "1", "continue": "t1"}]
+
+
+def test_by_continue_starts_again_once_when_the_token_expired(mock: respx.MockRouter) -> None:
+    # a continue token lives about 5 minutes; continuing after 410 would mix two snapshots
+    route = mock.get("/apis/kubevirt.io/v1/virtualmachines").mock(side_effect=kubernetes_pages(1))
+    with api() as client:
+        assert client.by_continue("/apis/kubevirt.io/v1/virtualmachines") == [{"n": 1}, {"n": 2}]
+    assert len(route.calls) == 4  # page 1, expired, page 1 again, page 2
+
+
+def test_by_continue_gives_up_when_the_token_expires_twice(mock: respx.MockRouter) -> None:
+    mock.get("/apis/kubevirt.io/v1/virtualmachines").mock(side_effect=kubernetes_pages(2))
+    with api() as client:
+        reason = error_of(lambda: client.by_continue("/apis/kubevirt.io/v1/virtualmachines"))
+    assert reason == (
+        "GET /apis/kubevirt.io/v1/virtualmachines: the list kept changing while it was read "
+        "(continue token expired twice); run again"
+    )

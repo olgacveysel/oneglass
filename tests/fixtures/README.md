@@ -11,6 +11,9 @@ names and documentation-only addresses (192.0.2.0/24, 203.0.113.0/24, 2001:db8::
 - `xen_orchestra/`: Xen Orchestra REST API (`/rest/v0/servers`, `pools`, `vms`, `vifs` with
   `fields=`), shaped after https://docs.xen-orchestra.com/automation/restapi and the OpenAPI
   examples in the Xen Orchestra source (October 2026; the public docs show no full VM schema).
+- `harvester/`: Kubernetes API of a Harvester cluster (KubeVirt `virtualmachines` and
+  `virtualmachineinstances` lists, Status errors), shaped after the KubeVirt v1.8.4 API reference,
+  Harvester's v1.9 VM samples and the Kubernetes API docs (October 2026).
 - `icinga2/`: Icinga 2 REST API `GET /v1/objects/hosts` and its error answers, shaped after
   https://icinga.com/docs/icinga-2/latest/doc/12-icinga2-api/ and the v2.16.5 source (October
   2026). Numbers are floats, as Icinga sends them.
