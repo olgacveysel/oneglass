@@ -107,6 +107,8 @@ src/oneglass/
     demo.py      demo adapters with made-up data and planted gaps
     manual.py    machines listed by hand in a YAML file (machines.example.yaml), no HTTP
 tests/           pytest; mirror the module names
+grafana/         the dashboard (classic JSON, schemaVersion 41) and a provisioning example;
+                 tests/test_grafana.py keeps its queries on metrics.HELP
 docs/ROADMAP.md  milestones
 ```
 
