@@ -62,21 +62,26 @@ service and an nginx setup.
 
 ## Results in Prometheus and Grafana
 
-`--format prometheus --output FILE` writes the results in Prometheus' text format, for the
-textfile collector of node_exporter or windows_exporter. The file is replaced in one step, and a
-run that stops still writes `oneglass_run_complete 0`. Run it from cron or a scheduled task,
-for example every 15 minutes:
+Two ways to get the results into Prometheus; use one, since both at once count every gap twice:
 
-```bash
-uv run oneglass check --config oneglass.yaml --format prometheus --output /var/lib/node_exporter/textfile_collector/oneglass.prom
-```
+- **Scrape the web view.** `oneglass serve` has the latest check at `/metrics`.
+  [docs/deploy.md](docs/deploy.md#prometheus) shows the scrape config.
+- **Or write a file from cron**, without the web view: `--format prometheus --output FILE`
+  writes the same metrics for the textfile collector of node_exporter or windows_exporter. The
+  file is replaced in one step, for example every 15 minutes:
 
-In Grafana, for example:
+  ```bash
+  uv run oneglass check --config oneglass.yaml --format prometheus --output /var/lib/node_exporter/textfile_collector/oneglass.prom
+  ```
+
+Either way, a check that stops says `oneglass_run_complete 0` and nothing else, so old gaps
+never look current. In Grafana, for example:
 
 - coverage per rule: `oneglass_ok / oneglass_checks`
 - a table of what is missing: `oneglass_gap{severity="error"}`
-- an alert when a run did not complete or is late: `oneglass_run_complete == 0` or
+- an alert when a check did not complete or is late: `oneglass_run_complete == 0` or
   `time() - oneglass_last_run_timestamp_seconds > 3600`
+- how long checks take, to spot a slow system: `oneglass_check_duration_seconds`
 
 Prometheus keeps the history, so you can see coverage over time.
 
