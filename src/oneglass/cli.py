@@ -11,6 +11,7 @@ from typing import Annotated, NoReturn
 
 import typer
 from rich.console import Console
+from rich.markup import escape
 from rich.table import Table
 
 from . import __version__
@@ -173,7 +174,8 @@ def _print_records(records: list[Record]) -> None:
             f"{key}={','.join(map(str, value)) if isinstance(value, list) else value}"
             for key, value in r.attributes.items()
         )
-        table.add_row(r.name, r.state, ", ".join(r.ips), ", ".join(r.hostnames), attributes)
+        cells = (r.name, r.state, ", ".join(r.ips), ", ".join(r.hostnames), attributes)
+        table.add_row(*map(escape, cells))
     Console().print(table)
 
 
@@ -191,5 +193,6 @@ def _print_table(findings: list[Finding], show_all: bool) -> None:
             detail = (
                 f"{detail} (matched by short name only)" if detail else "matched by short name only"
             )
-        table.add_row(status, f.rule_id, f.system, f.asset, detail)
+        # Rich reads [text] as a style tag: everything but the status column is escaped
+        table.add_row(status, *map(escape, (f.rule_id, f.system, f.asset, detail)))
     Console().print(table)

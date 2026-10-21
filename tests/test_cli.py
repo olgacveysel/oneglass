@@ -271,3 +271,33 @@ def test_show_says_when_a_system_returns_nothing(write_config: WriteConfig) -> N
 def test_show_needs_config_or_demo() -> None:
     assert show("wazuh").exit_code == 2
     assert show("wazuh", "--demo", "--config", "x.yaml").exit_code == 2
+
+
+BRACKETS = """
+source: netbox
+systems:
+  netbox:
+    type: test-records
+    options:
+      records:
+        - {native_id: "vm:1", name: web-01.prod.example.net}
+        - {native_id: "vm:2", name: web-01.dev.example.net}
+        - {native_id: "vm:3", name: "lab-[old]"}
+  wazuh:
+    type: test-records
+    options: {records: [{native_id: "1", name: WEB-01}]}
+rules:
+  - {id: agent, require: {system: wazuh}}
+"""
+
+
+def test_the_table_shows_brackets_as_text(write_config: WriteConfig) -> None:
+    # Rich reads [WEB-01] as a style tag and drops it, unless it is escaped
+    path = str(write_config(BRACKETS))
+    result = CliRunner().invoke(app, ["check", "--config", path], env={"COLUMNS": "200"})
+    assert "wazuh record(s) [WEB-01] could be this asset or another" in result.stdout
+    assert "lab-[old]" in result.stdout
+
+
+def test_show_shows_brackets_as_text(write_config: WriteConfig) -> None:
+    assert "lab-[old]" in show("netbox", "--config", str(write_config(BRACKETS))).stdout
