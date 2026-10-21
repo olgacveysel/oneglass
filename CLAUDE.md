@@ -93,6 +93,7 @@ src/oneglass/
   config.py      Config, load_config(), the strict YAML loader, secret checks
   engine.py      run(): fetch, match, evaluate -> Report
   cli.py         Typer commands: check (exit codes: see above), show (one system's records)
+  metrics.py     the report as Prometheus text format (check --format prometheus)
   adapters/
     base.py      Adapter (abstract), REGISTRY, @register, AdapterError, parse_options, read_secret
     http.py      HttpOptions and Api: the read-only HTTP client every HTTP adapter uses

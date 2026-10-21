@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import json
 import logging
+import os
+import time
 import traceback
 from pathlib import Path
 from typing import Annotated, NoReturn
@@ -18,6 +20,7 @@ from . import __version__
 from .adapters.demo import demo_config
 from .config import Config, ConfigError, load_config
 from .engine import Report, RunError, build_adapter, describe, run, why_empty
+from .metrics import exposition, failed_run
 from .models import Finding, Record, Severity, Status
 
 app = typer.Typer(
@@ -58,7 +61,15 @@ def check(
         Path | None, typer.Option("--config", "-c", help="Config file (YAML).")
     ] = None,
     demo: Annotated[bool, typer.Option("--demo", help="Use built-in demo data.")] = False,
-    fmt: Annotated[str, typer.Option("--format", "-f", help="table or json.")] = "table",
+    fmt: Annotated[
+        str, typer.Option("--format", "-f", help="table, json or prometheus.")
+    ] = "table",
+    output: Annotated[
+        Path | None,
+        typer.Option(
+            "--output", "-o", help="Write to this file in one step (json, prometheus) instead."
+        ),
+    ] = None,
     show_all: Annotated[bool, typer.Option("--all", help="Also show checks that passed.")] = False,
     fail_on: Annotated[
         Severity,
@@ -70,17 +81,19 @@ def check(
     debug: Annotated[bool, typer.Option("--debug", help="Show full tracebacks of errors.")] = False,
 ) -> None:
     """Compare every system against the source of truth and list what is missing."""
-    if fmt not in ("table", "json"):
-        _fail("--format must be 'table' or 'json'")
-    cfg = _config(config, demo, debug)
+    if fmt not in ("table", "json", "prometheus"):
+        _fail("--format must be table, json or prometheus")
+    if output is not None and fmt == "table":
+        _fail("--output needs --format json or prometheus")
     try:
-        report = run(cfg)
-    except (ConfigError, RunError) as exc:
-        _fail(str(exc), exc if debug else None)
-    except Exception as exc:
-        _fail(f"internal error: {describe(exc)}", exc if debug else None)
+        cfg = _config(config, demo, debug)
+        report = _run(cfg, debug)
+    except typer.Exit:
+        if fmt == "prometheus":  # replace the last file: old results must not look current
+            _emit(failed_run(time.time()), output)
+        raise
 
-    _print_report(report, fmt, show_all)
+    _print_report(report, cfg, fmt, show_all, output)
     if debug:
         for error in report.exceptions.values():
             traceback.print_exception(error)
@@ -131,6 +144,29 @@ def show(
     Console().print(summary)
 
 
+def _run(cfg: Config, debug: bool) -> Report:
+    try:
+        return run(cfg)
+    except (ConfigError, RunError) as exc:
+        _fail(str(exc), exc if debug else None)
+    except Exception as exc:
+        _fail(f"internal error: {describe(exc)}", exc if debug else None)
+
+
+def _emit(text: str, output: Path | None) -> None:
+    """Print text, or write it to output in one step: write a temporary file next to it, then
+    rename. A reader such as node_exporter never sees half a file."""
+    if output is None:
+        typer.echo(text, nl=not text.endswith("\n"))
+        return
+    temporary = output.with_name(f".{output.name}.tmp")
+    try:
+        temporary.write_text(text if text.endswith("\n") else text + "\n", encoding="utf-8")
+        os.replace(temporary, output)
+    except OSError as exc:
+        _fail(f"cannot write {output}: {exc.strerror or type(exc).__name__}")
+
+
 def _config(config: Path | None, demo: bool, debug: bool) -> Config:
     """The config to use: the file given, or the demo. Exactly one of the two."""
     if config is not None and demo:
@@ -153,9 +189,14 @@ def _fail(message: str, exc: BaseException | None = None) -> NoReturn:
     raise typer.Exit(code=2)
 
 
-def _print_report(report: Report, fmt: str, show_all: bool) -> None:
+def _print_report(
+    report: Report, cfg: Config, fmt: str, show_all: bool, output: Path | None
+) -> None:
     if fmt == "json":
-        typer.echo(report.model_dump_json(indent=2))
+        _emit(report.model_dump_json(indent=2), output)
+        return
+    if fmt == "prometheus":
+        _emit(exposition(report, cfg, time.time()), output)
         return
     _print_table(report.findings, show_all)
     errors = sum(f.severity is Severity.ERROR for f in report.gaps)

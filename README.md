@@ -40,6 +40,26 @@ run could not complete (a config error, a system that could not be read, or noth
 Orphans are warnings and only fail the run with `--fail-on warning`. `--format json` gives output
 for scripts.
 
+## Results in Prometheus and Grafana
+
+`--format prometheus --output FILE` writes the results in Prometheus' text format, for the
+textfile collector of node_exporter or windows_exporter. The file is replaced in one step, and a
+run that stops still writes `oneglass_run_complete 0`. Run it from cron or a scheduled task,
+for example every 15 minutes:
+
+```bash
+uv run oneglass check --config oneglass.yaml --format prometheus --output /var/lib/node_exporter/textfile_collector/oneglass.prom
+```
+
+In Grafana, for example:
+
+- coverage per rule: `oneglass_ok / oneglass_checks`
+- a table of what is missing: `oneglass_gap{severity="error"}`
+- an alert when a run did not complete or is late: `oneglass_run_complete == 0` or
+  `time() - oneglass_last_run_timestamp_seconds > 3600`
+
+Prometheus keeps the history, so you can see coverage over time.
+
 ## How it works
 
 1. **Adapters** read one system each and return normalized records.

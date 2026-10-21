@@ -10,10 +10,9 @@ adapters with planted gaps, tests, strict typing.
 Done: Hetzner Cloud, Hetzner Robot, Icinga 2, Xen Orchestra (XCP-ng), Harvester, Prometheus,
 Wazuh and iTop, tested against answers shaped after their docs;
 the first run on live systems is still to come. Several systems can be the source together.
-Next: the first run on the real systems; NetBox later. Credentials from
-env or files. Pagination, timeouts, clear errors. Fixture-based tests with `respx`. First run on a
-real fleet; fix identity-matching surprises. Prometheus metrics output (text file or small
-endpoint).
+Also done: `oneglass show` to set up one system at a time, and Prometheus metrics output
+(`--format prometheus --output FILE`, for the textfile collector). Next: the first run on the
+real systems; fix identity-matching surprises. NetBox later.
 
 ## M2: see it
 Web view (FastAPI + Jinja2 + HTMX): coverage table, filters, per-asset detail. Textual TUI. Aliases
@@ -45,4 +44,5 @@ host-audit tool (for example Nöbet) as just another system.
 - Hetzner reports IPv6 only as /64 networks, so IPv6 is not used to match Hetzner servers.
 - Hetzner documents no read-only Robot webservice user: the password Oneglass needs could change
   servers. Oneglass only sends GET requests; keep the password where only it can read it.
-- No history: each run is a fresh snapshot.
+- Each run is a fresh snapshot. Oneglass keeps no history itself; with `--format prometheus`,
+  Prometheus keeps it.
