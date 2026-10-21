@@ -21,6 +21,12 @@ systems:
   #   type: hetzner-robot
   #   options: {username: "#ws+XXXXXXXX", password_file: /run/secrets/hetzner-robot}
 
+  # XCP-ng VMs, through Xen Orchestra, with a user that has the built-in "Read only" role.
+  # xcpng:
+  #   type: xen-orchestra
+  #   options: {url: "https://xoa.example.net", ca_file: /etc/oneglass/xoa.crt,
+  #             username: oneglass, password_env: XO_PASSWORD}
+
   # Icinga 2, with a read-only ApiUser (permissions = [ "objects/query/Host" ]). Use the node name
   # in url: Icinga's certificates name the node, not its IP.
   # icinga:
