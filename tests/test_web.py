@@ -212,6 +212,7 @@ def test_a_source_that_cannot_be_read_before_any_result() -> None:
     text = page("/", checked(lambda: config)[1])
     assert "No results yet" in text
     assert "source &#39;netbox&#39; could not be read: ConnectionError: connection refused" in text
+    assert "http-equiv" not in text  # nothing to wait for until the next check
 
 
 def test_a_system_that_cannot_be_read() -> None:
