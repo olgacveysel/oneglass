@@ -39,7 +39,8 @@ example while you set it up, use `oneglass show <system>`: `uv run oneglass show
 It works in cron and CI: exit code `0` means no gaps, `1` means gaps were found, and `2` means the
 run could not complete (a config error, a system that could not be read, or nothing to check).
 Orphans are warnings and only fail the run with `--fail-on warning`. `--format json` gives output
-for scripts.
+for scripts: every finding, and every machine with the records each system tied to it (and how:
+UUID, MAC, name, IP), or that could be it.
 
 ## Results in Prometheus and Grafana
 

@@ -6,7 +6,7 @@ import logging
 from collections import Counter
 from dataclasses import dataclass, field
 
-from pydantic import BaseModel, PrivateAttr
+from pydantic import BaseModel, Field, PrivateAttr
 
 from .adapters import REGISTRY, Adapter, AdapterError
 from .config import Config, ConfigError
@@ -31,6 +31,23 @@ class SystemResult:
     orphans: list[Record] = field(default_factory=list)
 
 
+class Sighting(BaseModel):
+    """A record of another system, and how the run tied it to a source machine, if it did."""
+
+    system: str
+    record: Record
+    matched_by: str | None = None  # uuid, mac, fqdn, ip, or short (weak); None when not tied
+    detail: str = ""  # for a record that could be several machines: why
+
+
+class Asset(BaseModel):
+    """One source machine and what every other system knows about it."""
+
+    record: Record  # as its source reports it; native_id is <source>/<id>, unique in the run
+    matched: list[Sighting] = Field(default_factory=list)  # records tied to it, every system
+    ambiguous: list[Sighting] = Field(default_factory=list)  # records that could be it or another
+
+
 class Report(BaseModel):
     sources: dict[str, int]  # machines each source returned
     source_assets: int  # machines all sources returned together
@@ -38,6 +55,8 @@ class Report(BaseModel):
     checks: int
     complete: bool = True  # False when a system could not be read
     findings: list[Finding]
+    assets: list[Asset] = Field(default_factory=list)  # every source machine, in source order
+    orphans: list[Sighting] = Field(default_factory=list)  # of the systems under orphans:
     # Why each unavailable system failed, for --debug. Never serialized.
     _exceptions: dict[str, Exception] = PrivateAttr(default_factory=dict)
 
@@ -143,19 +162,23 @@ def run(config: Config) -> Report:
                 explained.add((rule.require.system, asset.native_id))
             findings.append(finding)
 
-    for system in config.orphans:
-        if system in failed:
-            continue
-        for record in results[system].orphans:
-            findings.append(
-                Finding(
-                    rule_id="orphan",
-                    status=Status.ORPHAN,
-                    system=system,
-                    asset=record.name,
-                    detail=f"{system} knows '{record.name}' but the source of truth does not",
-                )
+    orphans = [
+        Sighting(system=system, record=record)
+        for system in config.orphans
+        if system not in failed
+        for record in results[system].orphans
+    ]
+    for orphan in orphans:
+        name = orphan.record.name
+        findings.append(
+            Finding(
+                rule_id="orphan",
+                status=Status.ORPHAN,
+                system=orphan.system,
+                asset=name,
+                detail=f"{orphan.system} knows '{name}' but the source of truth does not",
             )
+        )
 
     # Every ambiguous record is reported, even one no rule finding mentions (a stray duplicate)
     for system, result in results.items():
@@ -170,9 +193,29 @@ def run(config: Config) -> Report:
         checks=checks,
         complete=not failed,
         findings=findings,
+        assets=_assets(sources, results, names),
+        orphans=orphans,
     )
     report._exceptions.update(failed)
     return report
+
+
+def _assets(
+    sources: list[Record], results: dict[str, SystemResult], names: dict[str, str]
+) -> list[Asset]:
+    """Every source machine with the records each system tied to it, or might have."""
+    assets = {source.native_id: Asset(record=source) for source in sources}
+    for system, result in results.items():
+        for source_id, matches in result.by_source.items():
+            assets[source_id].matched += [
+                Sighting(system=system, record=m.record, matched_by=m.reason) for m in matches
+            ]
+        for source_id, matches in result.ambiguous_for.items():
+            assets[source_id].ambiguous += [
+                Sighting(system=system, record=m.record, detail=_why_ambiguous(m, names))
+                for m in matches
+            ]
+    return list(assets.values())
 
 
 def why_empty(config: Config, report: Report) -> str | None:
@@ -240,19 +283,21 @@ def _check_unique_ids(system: str, sources: list[Record]) -> None:
 
 def _unexplained_ambiguity(system: str, match: Match, names: dict[str, str]) -> Finding:
     """No rule checked the machines this record could be, so like an orphan it is a warning."""
-    if match.conflict:
-        detail = f"{match.conflict}; fix the data in one of the systems"
-    else:
-        could_be = " or ".join(sorted(names[candidate] for candidate in match.candidates))
-        detail = f"could be {could_be}; add an alias"
+    advice = "fix the data in one of the systems" if match.conflict else "add an alias"
     return Finding(
         rule_id="ambiguous",
         status=Status.AMBIGUOUS,
         severity=Severity.WARNING,
         system=system,
         asset=match.record.name,
-        detail=detail,
+        detail=f"{_why_ambiguous(match, names)}; {advice}",
     )
+
+
+def _why_ambiguous(match: Match, names: dict[str, str]) -> str:
+    if match.conflict:
+        return match.conflict
+    return "could be " + " or ".join(sorted(names[candidate] for candidate in match.candidates))
 
 
 def _unavailable(system: str, exc: Exception, config: Config) -> Finding:

@@ -49,6 +49,8 @@ class Finding(BaseModel):
     severity: Severity | None = None  # None when ok; when not given, it follows from the status
     system: str
     asset: str  # name of the source asset (or of the orphan record); empty when unavailable
+    # The source asset's id (<source>/<native id>; names need not be unique). Rule findings only.
+    asset_id: str = ""
     detail: str = ""
     # How the record was tied to the asset (ok, unhealthy): uuid, mac, fqdn, ip, or short (weak)
     matched_by: str | None = None

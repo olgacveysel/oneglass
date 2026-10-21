@@ -129,6 +129,10 @@ docs/ROADMAP.md  milestones
 - **Finding**: `ok`, `missing`, `unhealthy`, `ambiguous`, `orphan` (a system knows something the
   source does not), or `unavailable` (the system could not be read). Each gap has a `severity`;
   findings that rest on a match say how in `matched_by` (`short` is weak evidence).
+- **Report**: the findings, plus `assets` (every source machine with the records each system tied
+  to it, `matched`, and the records that could be it, `ambiguous`) and `orphans` (the records
+  themselves). Rule findings carry `asset_id`, the machine's `<source>/<native id>`, since names
+  need not be unique. The web view and `--format json` show these.
 - **Config YAML**: only lowercase `true`/`false` are booleans and only plain integers and decimals
   are numbers; `yes`, `off`, `010`, `52:54:00:12:34:56` or `2026-10-20` stay text.
 
