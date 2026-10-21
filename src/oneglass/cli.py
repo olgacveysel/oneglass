@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import traceback
 from pathlib import Path
@@ -10,13 +11,14 @@ from typing import Annotated, NoReturn
 
 import typer
 from rich.console import Console
+from rich.markup import escape
 from rich.table import Table
 
 from . import __version__
 from .adapters.demo import demo_config
-from .config import ConfigError, load_config
-from .engine import Report, RunError, describe, run, why_empty
-from .models import Finding, Severity, Status
+from .config import Config, ConfigError, load_config
+from .engine import Report, RunError, build_adapter, describe, run, why_empty
+from .models import Finding, Record, Severity, Status
 
 app = typer.Typer(
     help="Oneglass: one view of what's covered, and what's missing.",
@@ -70,12 +72,8 @@ def check(
     """Compare every system against the source of truth and list what is missing."""
     if fmt not in ("table", "json"):
         _fail("--format must be 'table' or 'json'")
-    if config is not None and demo:
-        _fail("give either --config FILE or --demo, not both")
-    if config is None and not demo:
-        _fail("give --config FILE, or try --demo")
+    cfg = _config(config, demo, debug)
     try:
-        cfg = load_config(config) if config is not None else demo_config()
         report = run(cfg)
     except (ConfigError, RunError) as exc:
         _fail(str(exc), exc if debug else None)
@@ -92,6 +90,59 @@ def check(
     if reason is not None and not allow_empty:
         _fail(f"no machines were checked: {reason}. Use --allow-empty if that is expected")
     raise typer.Exit(code=1 if report.failing(fail_on) else 0)
+
+
+@app.command()
+def show(
+    system: Annotated[str, typer.Argument(help="The name of a system in the config.")],
+    config: Annotated[
+        Path | None, typer.Option("--config", "-c", help="Config file (YAML).")
+    ] = None,
+    demo: Annotated[bool, typer.Option("--demo", help="Use built-in demo data.")] = False,
+    fmt: Annotated[str, typer.Option("--format", "-f", help="table or json.")] = "table",
+    debug: Annotated[bool, typer.Option("--debug", help="Show full tracebacks of errors.")] = False,
+) -> None:
+    """Read one system and list what Oneglass sees in it, without rules or matching: to set up
+    and check one system at a time."""
+    if fmt not in ("table", "json"):
+        _fail("--format must be 'table' or 'json'")
+    cfg = _config(config, demo, debug)
+    if system not in cfg.systems:
+        _fail(f"no system '{system}' in the config; there are {', '.join(sorted(cfg.systems))}")
+    try:
+        records = build_adapter(cfg, system).fetch()
+    except ConfigError as exc:
+        _fail(str(exc), exc if debug else None)
+    except Exception as exc:
+        _fail(f"{system} could not be read: {describe(exc)}", exc if debug else None)
+    kind = cfg.systems[system].type
+    if fmt == "json":
+        records_json = [record.model_dump(mode="json") for record in records]
+        answer = {"system": system, "type": kind, "count": len(records), "records": records_json}
+        typer.echo(json.dumps(answer, indent=2))
+        return
+    _print_records(records)
+    summary = f"\n{len(records)} records from {system} ({kind})."
+    if not records:
+        summary += (
+            " Is that expected? Some systems answer an account that may not see anything with "
+            "an empty list."
+        )
+    Console().print(summary)
+
+
+def _config(config: Path | None, demo: bool, debug: bool) -> Config:
+    """The config to use: the file given, or the demo. Exactly one of the two."""
+    if config is not None and demo:
+        _fail("give either --config FILE or --demo, not both")
+    if config is None and not demo:
+        _fail("give --config FILE, or try --demo")
+    try:
+        return load_config(config) if config is not None else demo_config()
+    except ConfigError as exc:
+        _fail(str(exc), exc if debug else None)
+    except Exception as exc:
+        _fail(f"internal error: {describe(exc)}", exc if debug else None)
 
 
 def _fail(message: str, exc: BaseException | None = None) -> NoReturn:
@@ -114,6 +165,20 @@ def _print_report(report: Report, fmt: str, show_all: bool) -> None:
     )
 
 
+def _print_records(records: list[Record]) -> None:
+    table = Table(show_lines=False)
+    for column in ("name", "state", "ips", "hostnames", "attributes"):
+        table.add_column(column, overflow="fold")
+    for r in records:
+        attributes = "; ".join(
+            f"{key}={','.join(map(str, value)) if isinstance(value, list) else value}"
+            for key, value in r.attributes.items()
+        )
+        cells = (r.name, r.state, ", ".join(r.ips), ", ".join(r.hostnames), attributes)
+        table.add_row(*map(escape, cells))
+    Console().print(table)
+
+
 def _print_table(findings: list[Finding], show_all: bool) -> None:
     table = Table(show_lines=False)
     for column in ("status", "rule", "system", "asset", "detail"):
@@ -128,5 +193,6 @@ def _print_table(findings: list[Finding], show_all: bool) -> None:
             detail = (
                 f"{detail} (matched by short name only)" if detail else "matched by short name only"
             )
-        table.add_row(status, f.rule_id, f.system, f.asset, detail)
+        # Rich reads [text] as a style tag: everything but the status column is escaped
+        table.add_row(status, *map(escape, (f.rule_id, f.system, f.asset, detail)))
     Console().print(table)

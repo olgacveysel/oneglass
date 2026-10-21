@@ -43,6 +43,7 @@ uv run ruff check .              # lint
 uv run ruff format --check .     # formatting
 uv run mypy src tests            # strict, tests included
 uv run oneglass check --demo     # try it with built-in demo data
+uv run oneglass show wazuh --demo  # what one system returns, without rules or matching
 ```
 
 All four checks (pytest, ruff check, ruff format, mypy) must pass before any change is finished.
@@ -91,7 +92,7 @@ src/oneglass/
   rules.py       Rule, Requirement, applies(), evaluate_rule()
   config.py      Config, load_config(), the strict YAML loader, secret checks
   engine.py      run(): fetch, match, evaluate -> Report
-  cli.py         Typer commands (exit codes: see above)
+  cli.py         Typer commands: check (exit codes: see above), show (one system's records)
   adapters/
     base.py      Adapter (abstract), REGISTRY, @register, AdapterError, parse_options, read_secret
     http.py      HttpOptions and Api: the read-only HTTP client every HTTP adapter uses

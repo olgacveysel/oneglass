@@ -65,18 +65,21 @@ def describe(exc: BaseException) -> str:
 
 
 def build_adapters(config: Config) -> dict[str, Adapter]:
-    adapters: dict[str, Adapter] = {}
-    for name, system in config.systems.items():
-        if system.type not in REGISTRY:
-            known = ", ".join(sorted(REGISTRY))
-            raise ConfigError(f"system '{name}': unknown type '{system.type}' (known: {known})")
-        try:
-            adapters[name] = REGISTRY[system.type](name, system.options)
-        except ConfigError:
-            raise  # parse_options names the system and every bad option already
-        except Exception as exc:  # the adapter rejected its options some other way
-            raise ConfigError(f"system '{name}': {describe(exc)}") from exc
-    return adapters
+    return {name: build_adapter(config, name) for name in config.systems}
+
+
+def build_adapter(config: Config, name: str) -> Adapter:
+    """The adapter for one system of the config, its options checked."""
+    system = config.systems[name]
+    if system.type not in REGISTRY:
+        known = ", ".join(sorted(REGISTRY))
+        raise ConfigError(f"system '{name}': unknown type '{system.type}' (known: {known})")
+    try:
+        return REGISTRY[system.type](name, system.options)
+    except ConfigError:
+        raise  # parse_options names the system and every bad option already
+    except Exception as exc:  # the adapter rejected its options some other way
+        raise ConfigError(f"system '{name}': {describe(exc)}") from exc
 
 
 def run(config: Config) -> Report:
