@@ -8,6 +8,9 @@ names and documentation-only addresses (192.0.2.0/24, 203.0.113.0/24, 2001:db8::
   https://docs.hetzner.cloud/cloud.spec.json (October 2026).
 - `hetzner_robot/`: Hetzner Robot webservice `GET /server` and its error answers, shaped after
   https://robot.hetzner.com/doc/webservice/en.html (October 2026).
+- `xen_orchestra/`: Xen Orchestra REST API (`/rest/v0/servers`, `pools`, `vms`, `vifs` with
+  `fields=`), shaped after https://docs.xen-orchestra.com/automation/restapi and the OpenAPI
+  examples in the Xen Orchestra source (October 2026; the public docs show no full VM schema).
 - `icinga2/`: Icinga 2 REST API `GET /v1/objects/hosts` and its error answers, shaped after
   https://icinga.com/docs/icinga-2/latest/doc/12-icinga2-api/ and the v2.16.5 source (October
   2026). Numbers are floats, as Icinga sends them.

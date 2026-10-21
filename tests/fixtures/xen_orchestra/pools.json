@@ -1,0 +1,4 @@
+[
+  {"id": "b7569d99-30f8-178a-7d94-801de3e29b5b", "name_label": "pool-prod", "href": "/rest/v0/pools/b7569d99-30f8-178a-7d94-801de3e29b5b"},
+  {"id": "c8670eaa-41f9-289b-8ea5-912ef4f3ac6c", "name_label": "pool-dev", "href": "/rest/v0/pools/c8670eaa-41f9-289b-8ea5-912ef4f3ac6c"}
+]

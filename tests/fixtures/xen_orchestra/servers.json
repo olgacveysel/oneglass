@@ -1,0 +1,5 @@
+[
+  {"id": "5a1c0bd8-9e3a-4b6f-8f6e-1d2c3b4a5f60", "label": "pool-prod", "host": "xcp-prod-01.example.net", "enabled": true, "status": "connected", "href": "/rest/v0/servers/5a1c0bd8-9e3a-4b6f-8f6e-1d2c3b4a5f60"},
+  {"id": "7b2d1ce9-0f4b-4c70-9a7f-2e3d4c5b6a71", "label": "pool-dev", "host": "xcp-dev-01.example.net", "enabled": true, "status": "connected", "href": "/rest/v0/servers/7b2d1ce9-0f4b-4c70-9a7f-2e3d4c5b6a71"},
+  {"id": "9c3e2dfa-1a5c-4d81-8b80-3f4e5d6c7b82", "label": "pool-old", "host": "xcp-old-01.example.net", "enabled": false, "status": "disconnected", "href": "/rest/v0/servers/9c3e2dfa-1a5c-4d81-8b80-3f4e5d6c7b82"}
+]

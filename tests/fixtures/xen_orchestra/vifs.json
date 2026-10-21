@@ -1,0 +1,4 @@
+[
+  {"MAC": "fe:2e:01:f9:75:38", "$VM": "770aa52a-fd42-8faf-f167-8c5c4a237cac", "href": "/rest/v0/vifs/803382fb-9d69-fbf7-8fef-2b3a8adfce5a"},
+  {"MAC": "fe:2e:01:f9:75:39", "$VM": "f07ab729-c0e8-721c-45ec-f11276377030", "href": "/rest/v0/vifs/914493ac-ae7a-0a0b-9a0c-3c0d4e5f6a7b"}
+]
