@@ -1,0 +1,26 @@
+{
+  "apiVersion": "kubevirt.io/v1",
+  "kind": "VirtualMachineInstanceList",
+  "metadata": {"continue": "", "resourceVersion": "12346"},
+  "items": [
+    {
+      "metadata": {"name": "web-03", "namespace": "default"},
+      "spec": {"domain": {"firmware": {"uuid": "5d307ca9-b3ef-428c-8861-06e72d69f223"}}},
+      "status": {
+        "phase": "Running", "nodeName": "harvester-node-1",
+        "interfaces": [
+          {"infoSource": "domain, guest-agent", "interfaceName": "eth0", "ipAddress": "192.0.2.13/24",
+           "ipAddresses": ["192.0.2.13/24", "fe80::5054:ff:feaa:301/64"], "mac": "52:54:00:aa:03:01", "name": "default"}
+        ]
+      }
+    },
+    {
+      "metadata": {"name": "k8s-node-1", "namespace": "rancher-guests"},
+      "status": {"phase": "Running", "nodeName": "harvester-node-2", "interfaces": [{"infoSource": "domain", "mac": "52:54:00:bb:00:01", "name": "default"}]}
+    },
+    {
+      "metadata": {"name": "upgrade-repo-hvst-upgrade-x7k2p", "namespace": "harvester-system"},
+      "status": {"phase": "Running", "interfaces": []}
+    }
+  ]
+}

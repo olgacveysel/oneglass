@@ -1,0 +1,52 @@
+{
+  "apiVersion": "kubevirt.io/v1",
+  "kind": "VirtualMachineList",
+  "metadata": {"continue": "eyJ2IjoibWV0YS5rOHMuaW8vdjEiLCJydiI6MTIzNDV9", "resourceVersion": "12345"},
+  "items": [
+    {
+      "apiVersion": "kubevirt.io/v1",
+      "kind": "VirtualMachine",
+      "metadata": {
+        "name": "web-03", "namespace": "default", "uid": "6f1d2c3b-4a59-4e6f-8d7c-0b1a2c3d4e5f",
+        "labels": {"harvesterhci.io/creator": "harvester", "harvesterhci.io/os": "linux"},
+        "annotations": {"network.harvesterhci.io/ips": "[]"}
+      },
+      "spec": {
+        "runStrategy": "RerunOnFailure",
+        "template": {
+          "metadata": {"labels": {"harvesterhci.io/vmName": "web-03"}},
+          "spec": {
+            "hostname": "web-03.example.net",
+            "domain": {
+              "firmware": {"uuid": "5d307ca9-b3ef-428c-8861-06e72d69f223"},
+              "devices": {"interfaces": [{"name": "default", "model": "virtio", "bridge": {}, "macAddress": "52:54:00:aa:03:01"}]}
+            },
+            "networks": [{"name": "default", "multus": {"networkName": "default/vlan100"}}]
+          }
+        }
+      },
+      "status": {"printableStatus": "Running", "ready": true, "created": true}
+    },
+    {
+      "apiVersion": "kubevirt.io/v1",
+      "kind": "VirtualMachine",
+      "metadata": {
+        "name": "db-03", "namespace": "default", "uid": "7a2e3d4c-5b6a-4f70-9e8d-1c2b3d4e5f60",
+        "labels": {"harvesterhci.io/creator": "harvester", "harvesterhci.io/os": "linux"}
+      },
+      "spec": {
+        "runStrategy": "Halted",
+        "template": {
+          "spec": {
+            "hostname": "db-03",
+            "domain": {
+              "firmware": {"uuid": "8e1f2a3b-4c5d-4e6f-8a9b-0c1d2e3f4a5b"},
+              "devices": {"interfaces": [{"name": "default", "model": "virtio", "bridge": {}, "macAddress": "52:54:00:aa:03:02"}]}
+            }
+          }
+        }
+      },
+      "status": {"printableStatus": "Stopped", "created": false}
+    }
+  ]
+}

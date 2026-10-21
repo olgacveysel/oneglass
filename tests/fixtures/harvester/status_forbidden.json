@@ -1,0 +1,1 @@
+{"kind": "Status", "apiVersion": "v1", "metadata": {}, "status": "Failure", "message": "virtualmachines.kubevirt.io is forbidden: User \"system:serviceaccount:default:oneglass-reader\" cannot list resource \"virtualmachines\" in API group \"kubevirt.io\" at the cluster scope", "reason": "Forbidden", "details": {"group": "kubevirt.io", "kind": "virtualmachines"}, "code": 403}

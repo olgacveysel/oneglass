@@ -1,0 +1,27 @@
+{
+  "apiVersion": "kubevirt.io/v1",
+  "kind": "VirtualMachineList",
+  "metadata": {"continue": "", "resourceVersion": "12345"},
+  "items": [
+    {
+      "apiVersion": "kubevirt.io/v1",
+      "kind": "VirtualMachine",
+      "metadata": {
+        "name": "k8s-node-1", "namespace": "rancher-guests", "uid": "8b3f4e5d-6c7b-4081-af9e-2d3c4e5f6a71",
+        "labels": {"harvesterhci.io/creator": "docker-machine-driver-harvester", "guestcluster.harvesterhci.io/name": "apps"}
+      },
+      "spec": {
+        "runStrategy": "Always",
+        "template": {"spec": {"domain": {"devices": {"interfaces": [{"name": "default", "bridge": {}}]}}}}
+      },
+      "status": {"printableStatus": "Running", "ready": true, "created": true}
+    },
+    {
+      "apiVersion": "kubevirt.io/v1",
+      "kind": "VirtualMachine",
+      "metadata": {"name": "upgrade-repo-hvst-upgrade-x7k2p", "namespace": "harvester-system", "uid": "9c4a5f6e-7d8c-4192-b0af-3e4d5f6a7b82"},
+      "spec": {"runStrategy": "Always", "template": {"spec": {"domain": {"devices": {"interfaces": []}}}}},
+      "status": {"printableStatus": "Running", "ready": true, "created": true}
+    }
+  ]
+}
