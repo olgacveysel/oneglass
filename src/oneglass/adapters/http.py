@@ -34,7 +34,7 @@ from __future__ import annotations
 
 import logging
 import ssl
-from collections.abc import Collection, Iterator, Mapping
+from collections.abc import Callable, Collection, Iterator, Mapping
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
@@ -156,6 +156,13 @@ class Api:
         """Use a token obtained at run time, e.g. the JWT Wazuh returns after login."""
         self._client.headers["Authorization"] = f"{scheme} {self._reveal(token)}"
 
+    def sign_in(self, path: str, basic: tuple[str, SecretStr]) -> Any:
+        """POST to a login endpoint with basic auth for this one request, for APIs that hand out
+        a token that way (Wazuh); pass the token to authorize() for the requests after it."""
+        self._hints = {401: "check the username and password", 403: "check what the user may read"}
+        auth = httpx.BasicAuth(basic[0], self._reveal(basic[1]))
+        return self._request("POST", path, (), auth=auth)
+
     def get(
         self, path: str, params: Mapping[str, Any] | None = None, *, accept: Collection[int] = ()
     ) -> Any:
@@ -196,12 +203,16 @@ class Api:
         limit: int = 500,
         params: Mapping[str, Any] | None = None,
         max_pages: int = MAX_PAGES,
+        check: Callable[[Any], None] | None = None,
     ) -> Iterator[Any]:
         """The items of a list paged by offset and limit (Wazuh: data.affected_items and
-        data.total_affected_items). Items, total: dotted paths into the answer."""
+        data.total_affected_items). Items, total: dotted paths into the answer. check, if given,
+        sees every page first and raises AdapterError for one that must not be used."""
         offset = 0
         for _ in range(max_pages):
             page = self.get(path, {**(params or {}), "offset": offset, "limit": limit})
+            if check is not None:
+                check(page)
             batch = self._list(page, items, path)
             yield from batch
             offset += len(batch)

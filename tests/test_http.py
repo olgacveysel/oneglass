@@ -526,3 +526,51 @@ def test_by_continue_gives_up_when_the_token_expires_twice(mock: respx.MockRoute
         "GET /apis/kubevirt.io/v1/virtualmachines: the list kept changing while it was read "
         "(continue token expired twice); run again"
     )
+
+
+# --- signing in for a token (Wazuh) ----------------------------------------------------------
+
+LOGIN = "/security/user/authenticate"
+
+
+def test_sign_in_uses_basic_auth_for_that_request_only(mock: respx.MockRouter) -> None:
+    login = mock.post(LOGIN).respond(200, json={"data": {"token": "jwt-123"}, "error": 0})
+    agents = mock.get("/agents").respond(200, json={"data": {}})
+    with Api("netbox", options(token_env=None)) as client:
+        answer = client.sign_in(LOGIN, ("oneglass", SecretStr("pw")))
+        client.authorize(SecretStr(answer["data"]["token"]))
+        client.get("/agents")
+    assert login.calls.last.request.headers["Authorization"].startswith("Basic ")
+    assert agents.calls.last.request.headers["Authorization"] == "Bearer jwt-123"
+
+
+def test_a_failed_sign_in_says_what_to_check(mock: respx.MockRouter) -> None:
+    mock.post(LOGIN).respond(401, json={"title": "Unauthorized", "detail": "Invalid credentials"})
+    with Api("netbox", options(token_env=None)) as client:
+        reason = error_of(lambda: client.sign_in(LOGIN, ("oneglass", SecretStr("pw"))))
+    assert reason == f"HTTP 401 from POST {LOGIN}: check the username and password"
+
+
+def test_the_sign_in_password_never_shows(mock: respx.MockRouter) -> None:
+    mock.post(LOGIN).mock(side_effect=httpx.ConnectError("proxy said: bad password pw-secret-1"))
+    with Api("netbox", options(token_env=None)) as client:
+        reason = error_of(lambda: client.sign_in(LOGIN, ("oneglass", SecretStr("pw-secret-1"))))
+    assert "pw-secret-1" not in reason
+
+
+def test_by_offset_lets_the_adapter_check_each_page(mock: respx.MockRouter) -> None:
+    partial = {"data": {"affected_items": [{"id": "001"}], "total_affected_items": 2}, "error": 2}
+    mock.get("/agents").respond(200, json=partial)
+
+    def complete(page: Any) -> None:
+        if page.get("error"):
+            raise AdapterError("netbox", "only part of the agents came back")
+
+    with api() as client:
+        pages = client.by_offset(
+            "/agents",
+            items="data.affected_items",
+            total="data.total_affected_items",
+            check=complete,
+        )
+        assert error_of(lambda: list(pages)) == "only part of the agents came back"
