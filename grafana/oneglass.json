@@ -318,7 +318,7 @@
     {
       "id": 4,
       "type": "stat",
-      "title": "Since the last check",
+      "title": "Since last check",
       "description": "Yellow after half an hour, red after an hour: checks run every 15 minutes.",
       "gridPos": {
         "x": 12,
@@ -594,8 +594,12 @@
         "displayMode": "gradient",
         "showUnfilled": true,
         "valueMode": "color",
-        "namePlacement": "left",
+        "namePlacement": "top",
         "sizing": "auto",
+        "text": {
+          "titleSize": 14,
+          "valueSize": 18
+        },
         "reduceOptions": {
           "calcs": [
             "lastNotNull"
@@ -945,7 +949,8 @@
               "job": true,
               "instance": true,
               "severity": true,
-              "Value": true
+              "Value": true,
+              "rule": true
             },
             "indexByName": {
               "asset": 0,
