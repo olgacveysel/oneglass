@@ -94,6 +94,7 @@ def evaluate_rule(rule: Rule, asset: Record, result: SystemResult) -> Finding:
             status=Status.OK,
             system=system,
             asset=asset.name,
+            asset_id=asset.native_id,
             matched_by=good[0].reason,
         )
     if matches:
@@ -103,6 +104,7 @@ def evaluate_rule(rule: Rule, asset: Record, result: SystemResult) -> Finding:
             status=Status.UNHEALTHY,
             system=system,
             asset=asset.name,
+            asset_id=asset.native_id,
             detail=f"{system} reports '{seen}', wanted: {', '.join(wanted)}",
             matched_by=matches[0].reason,
         )
@@ -113,6 +115,7 @@ def evaluate_rule(rule: Rule, asset: Record, result: SystemResult) -> Finding:
             status=Status.AMBIGUOUS,
             system=system,
             asset=asset.name,
+            asset_id=asset.native_id,
             detail=ambiguous_detail(system, ambiguous),
         )
     return Finding(
@@ -120,6 +123,7 @@ def evaluate_rule(rule: Rule, asset: Record, result: SystemResult) -> Finding:
         status=Status.MISSING,
         system=system,
         asset=asset.name,
+        asset_id=asset.native_id,
         detail=f"no record in {system}",
     )
 

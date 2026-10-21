@@ -5,7 +5,8 @@
 # for example `token_env: HCLOUD_TOKEN` (read-only API tokens wherever the system offers them).
 
 source: netbox            # the system that says which machines exist or should exist
-# or several together, e.g. every VM platform:  source: [harvester, xcpng, hcloud, robot]
+# or several together, e.g. every VM platform and the machines listed by hand:
+#   source: [harvester, xcpng, hcloud, manual]
 
 systems:
   netbox: {type: demo-source}      # real: type: netbox (planned)
@@ -20,6 +21,10 @@ systems:
   # robot:                         # dedicated servers
   #   type: hetzner-robot
   #   options: {username: "#ws+XXXXXXXX", password_file: /run/secrets/hetzner-robot}
+
+  # Machines no platform reports (physical servers), listed by hand in a YAML file kept in git;
+  # see machines.example.yaml. A relative path is relative to this config file.
+  # manual: {type: manual, options: {file: machines.yaml}}
 
   # Harvester VMs, with a read-only ServiceAccount token (see the adapter's docstring).
   # harvester:

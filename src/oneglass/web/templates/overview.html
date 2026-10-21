@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Overview{% endblock %}
+{% block content %}
+{% set report = snap.report %}
+{% if empty %}<p class="banner warning"><strong>Nothing was checked:</strong> {{ empty }}.</p>{% endif %}
+<section class="tiles">
+  <a class="tile" href="{{ prefix }}/machines"><span class="n">{{ report.source_assets }}</span>machines</a>
+  <div class="tile"><span class="n">{{ report.checks }}</span>checks</div>
+  <a class="tile error" href="{{ prefix }}/findings?severity=error"><span class="n">{{ errors }}</span>errors</a>
+  <a class="tile warning" href="{{ prefix }}/findings?severity=warning"><span class="n">{{ warnings }}</span>warnings</a>
+</section>
+
+<h2>Rules</h2>
+<div class="scroll">
+<table>
+<thead><tr>
+  <th>Rule</th><th>System</th><th class="num">Checked</th><th class="num">OK</th>
+  <th class="num">Missing</th><th class="num">Unhealthy</th><th class="num">Ambiguous</th><th>Coverage</th>
+</tr></thead>
+<tbody>
+{% for r in rules %}
+<tr>
+  <td><a class="nowrap" href="{{ prefix }}/findings?rule={{ r.rule.id|urlencode }}">{{ r.rule.id }}</a>
+    {% if r.rule.description %}<div class="muted">{{ r.rule.description }}</div>{% endif %}</td>
+  <td>{{ r.rule.require.system }}</td>
+  {% if r.skipped %}
+  <td colspan="6"><span class="badge unavailable">?</span> skipped: {{ r.rule.require.system }} could not be read</td>
+  {% else %}
+  <td class="num">{{ r.checks }}</td>
+  <td class="num">{{ r.counts["ok"] }}</td>
+  {% for status in ["missing", "unhealthy", "ambiguous"] %}
+  <td class="num">{% if r.counts[status] %}<a class="badge {{ status }}" href="{{ prefix }}/findings?rule={{ r.rule.id|urlencode }}&amp;status={{ status }}">{{ r.counts[status] }}</a>{% else %}<span class="muted">0</span>{% endif %}</td>
+  {% endfor %}
+  <td class="coverage">{% if r.checks %}<meter min="0" max="{{ r.checks }}" value="{{ r.counts['ok'] }}"></meter> {{ (100 * r.counts["ok"] / r.checks)|round(0, "floor")|int }}%{% else %}<span class="muted">applies to no machine</span>{% endif %}</td>
+  {% endif %}
+</tr>
+{% else %}
+<tr><td colspan="8" class="muted">The config has no rules.</td></tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+
+<h2>Systems</h2>
+<div class="scroll">
+<table>
+<thead><tr><th>System</th><th>Type</th><th>Role</th><th>Status</th></tr></thead>
+<tbody>
+{% for s in systems %}
+<tr>
+  <td>{{ s.name }}</td>
+  <td>{{ s.type }}</td>
+  <td>{% if s.machines is not none %}source: <a href="{{ prefix }}/machines?source={{ s.name|urlencode }}">{{ s.machines }} machines</a>{% else %}checked{% endif %}</td>
+  <td>{% if s.error %}<span class="badge unavailable">could not be read</span> {{ s.error }}{% else %}<span class="badge ok">read</span>{% endif %}</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% if report.orphans %}
+<p><a href="{{ prefix }}/orphans">{{ report.orphans|length }} records</a> in other systems match no machine of the source.</p>
+{% endif %}
+{% endblock %}

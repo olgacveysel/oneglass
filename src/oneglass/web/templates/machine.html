@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}{{ asset.record.name }}{% endblock %}
+{% block content %}
+{% set record = asset.record %}
+<p class="crumbs"><a href="{{ prefix }}/machines">Machines</a> /</p>
+<h1>{{ record.name }}</h1>
+<dl class="facts">
+  <dt>Source</dt><dd>{{ record.attributes.get("source_system", "") }} <span class="muted">{{ record.native_id }}</span></dd>
+  <dt>State</dt><dd>{{ record.state }}</dd>
+  {% if record.hostnames %}<dt>Hostnames</dt><dd>{{ record.hostnames|join(", ") }}</dd>{% endif %}
+  {% if record.ips %}<dt>IPs</dt><dd>{{ record.ips|join(", ") }}</dd>{% endif %}
+  {% if record.macs %}<dt>MACs</dt><dd>{{ record.macs|join(", ") }}</dd>{% endif %}
+  {% if record.uuids %}<dt>UUIDs</dt><dd>{{ record.uuids|join(", ") }}</dd>{% endif %}
+  {% for key, value in record.attributes.items() if key != "source_system" %}
+  <dt>{{ key }}</dt><dd>{% if value is string %}{{ value }}{% elif value is iterable %}{{ value|join(", ") }}{% else %}{{ value }}{% endif %}</dd>
+  {% endfor %}
+</dl>
+
+<h2>Rules</h2>
+{% if findings %}
+<div class="scroll">
+<table>
+<thead><tr><th>Status</th><th>Rule</th><th>System</th><th>Detail</th><th>Matched by</th></tr></thead>
+<tbody>
+{% for f in findings %}
+<tr>
+  <td><span class="badge {{ f.status.value }}">{{ f.status.value }}</span></td>
+  <td class="nowrap">{{ f.rule_id }}</td><td>{{ f.system }}</td><td>{{ f.detail }}</td>
+  <td>{% if f.matched_by %}{{ f.matched_by }}{% if f.matched_by == "short" %} <span class="muted">(weak)</span>{% endif %}{% endif %}</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% else %}
+<p class="muted">No rule applies to this machine.</p>
+{% endif %}
+
+<h2>Seen in</h2>
+{% if asset.matched %}
+<div class="scroll">
+<table>
+<thead><tr><th>System</th><th>Record</th><th>State</th><th>Matched by</th><th>IPs</th></tr></thead>
+<tbody>
+{% for s in asset.matched %}
+<tr>
+  <td>{{ s.system }}</td>
+  <td>{{ s.record.name }} <span class="muted">{{ s.record.native_id }}</span></td>
+  <td>{{ s.record.state }}</td>
+  <td>{{ s.matched_by }}{% if s.matched_by == "short" %} <span class="muted">(weak)</span>{% endif %}</td>
+  <td>{{ s.record.ips|join(", ") }}</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% else %}
+<p class="muted">No other system has a record of this machine.</p>
+{% endif %}
+
+{% if asset.ambiguous %}
+<h2>Could be this machine, or another</h2>
+<div class="scroll">
+<table>
+<thead><tr><th>System</th><th>Record</th><th>State</th><th>Why it is not clear</th></tr></thead>
+<tbody>
+{% for s in asset.ambiguous %}
+<tr>
+  <td>{{ s.system }}</td>
+  <td>{{ s.record.name }} <span class="muted">{{ s.record.native_id }}</span></td>
+  <td>{{ s.record.state }}</td>
+  <td>{{ s.detail }}</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% endif %}
+
+{% if nowhere %}<p><strong>Not in:</strong> {{ nowhere|join(", ") }}.</p>{% endif %}
+{% if unreadable %}<p><strong>Could not be read:</strong> {{ unreadable|join(", ") }}.</p>{% endif %}
+{% endblock %}

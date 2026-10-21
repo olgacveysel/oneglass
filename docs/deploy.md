@@ -1,0 +1,137 @@
+# Running the web view
+
+`oneglass serve` runs a check every 15 minutes (`--interval`), serves the results as web pages,
+and has a **Check now** button (at most one check a minute). It reads the config again for
+every check, so edits to it and to the machines file need no restart.
+
+It has **no login of its own**. It listens on `127.0.0.1:8080` by default, so only the machine
+it runs on can reach it. For a team, put a reverse proxy with a login in front (below). Starting
+it on another address works, with a warning.
+
+## Anywhere: the generic way
+
+Any machine with [uv](https://docs.astral.sh/uv/) and the repository works:
+
+```bash
+uv sync --locked --no-dev
+uv run oneglass serve --config /path/to/oneglass.yaml
+```
+
+Then open http://127.0.0.1:8080. Anything that starts a command and restarts it when it stops
+can keep it running: a systemd service (below), supervisord, a container, or a terminal for a
+quick look. Errors go to stderr: a check that failed, a system that could not be read. Add
+`--debug` for tracebacks. Options: `oneglass serve --help`.
+
+## Linux: a systemd service
+
+1. A system user, and the repository in its home:
+
+   ```bash
+   sudo useradd --system --create-home --home-dir /opt/oneglass --shell /usr/sbin/nologin oneglass
+   # copy the repository to /opt/oneglass (git clone, once it has a remote), then:
+   sudo chown -R oneglass: /opt/oneglass
+   cd /opt/oneglass && sudo -u oneglass uv sync --locked --no-dev
+   ```
+
+2. The config, the machines file and the secrets in `/etc/oneglass`, readable by the service
+   and nobody else. One secret per file, a single line:
+
+   ```bash
+   sudo install -d -m 0750 -o root -g oneglass /etc/oneglass /etc/oneglass/secrets
+   sudo install -m 0640 -o root -g oneglass oneglass.yaml machines.yaml /etc/oneglass/
+   sudo install -m 0640 -o root -g oneglass hcloud-token /etc/oneglass/secrets/
+   ```
+
+   In the config, `token_file: secrets/hcloud-token` and `file: machines.yaml` are relative to
+   the config file. Check each system once: `sudo -u oneglass /opt/oneglass/.venv/bin/oneglass
+   show hcloud --config /etc/oneglass/oneglass.yaml`.
+
+3. `/etc/systemd/system/oneglass.service`:
+
+   ```ini
+   [Unit]
+   Description=Oneglass web view
+   After=network-online.target
+   Wants=network-online.target
+
+   [Service]
+   User=oneglass
+   Group=oneglass
+   ExecStart=/opt/oneglass/.venv/bin/oneglass serve --config /etc/oneglass/oneglass.yaml
+   Restart=on-failure
+   RestartSec=10
+   Environment=PYTHONDONTWRITEBYTECODE=1
+   # Oneglass only reads: no writes, no privileges
+   NoNewPrivileges=yes
+   ProtectSystem=strict
+   ProtectHome=yes
+   PrivateTmp=yes
+   PrivateDevices=yes
+   ProtectKernelTunables=yes
+   ProtectKernelModules=yes
+   ProtectControlGroups=yes
+   RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+   CapabilityBoundingSet=
+   LockPersonality=yes
+
+   [Install]
+   WantedBy=multi-user.target
+   ```
+
+4. Start it, and follow what it says:
+
+   ```bash
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now oneglass
+   journalctl -u oneglass -f
+   ```
+
+## A reverse proxy with a login
+
+nginx with TLS and basic auth (`htpasswd` comes with `apache2-utils` or `httpd-tools`):
+
+```bash
+sudo htpasswd -c /etc/nginx/oneglass.htpasswd alice
+```
+
+```nginx
+server {
+    listen 443 ssl;
+    server_name oneglass.example.net;
+    ssl_certificate     /etc/ssl/certs/oneglass.crt;
+    ssl_certificate_key /etc/ssl/private/oneglass.key;
+
+    auth_basic           "Oneglass";
+    auth_basic_user_file /etc/nginx/oneglass.htpasswd;
+
+    location / {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+```
+
+Under a path of an existing site instead, let the proxy strip the path and tell Oneglass about
+it, so that its links keep the path:
+
+```nginx
+location /oneglass/ {
+    proxy_pass http://127.0.0.1:8080/;   # the trailing / strips /oneglass
+}
+```
+
+```bash
+oneglass serve --config /etc/oneglass/oneglass.yaml --url-prefix /oneglass
+```
+
+For single sign-on (Keycloak, Entra ID, Google), put
+[oauth2-proxy](https://oauth2-proxy.github.io/oauth2-proxy/) or your proxy's OIDC support in
+place of basic auth; Oneglass needs nothing for it.
+
+## Watching Oneglass itself
+
+`/` answers GET and HEAD. Icinga can watch it like any web page, for example with `check_http`
+on the proxy's address. The Prometheus metrics come from `oneglass check --format prometheus`
+in cron, as before (see the README); the web view does not write them.

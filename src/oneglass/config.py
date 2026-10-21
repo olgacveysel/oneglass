@@ -178,16 +178,28 @@ def load_config(path: Path) -> Config:
     except UnicodeDecodeError as exc:
         raise ConfigError(f"cannot read {path}: it is not UTF-8 text; save it as UTF-8") from exc
     except yaml.YAMLError as exc:
-        raise ConfigError(f"cannot parse {path}: {_yaml_problem(exc)}") from exc
+        raise ConfigError(f"cannot parse {path}: {describe_yaml_error(exc)}") from exc
     if data is None:
         raise ConfigError(f"invalid config {path}: the file is empty")
     try:
-        return Config.model_validate(data)
+        config = Config.model_validate(data)
     except ValidationError as exc:
         raise ConfigError(f"invalid config {path}:\n{describe_errors(exc)}") from exc
+    _resolve_file_options(config, path.absolute().parent)
+    return config
 
 
-def _yaml_problem(exc: yaml.YAMLError) -> str:
+def _resolve_file_options(config: Config, folder: Path) -> None:
+    """File options (file, token_file, ca_file, ...) relative to the config file, not to the
+    folder Oneglass runs in, which differs under cron or a service; ~ is the home folder."""
+    for system in config.systems.values():
+        for key, value in system.options.items():
+            if (key == "file" or key.endswith("_file")) and isinstance(value, str) and value:
+                resolved = Path(value).expanduser()
+                system.options[key] = str(resolved if resolved.is_absolute() else folder / resolved)
+
+
+def describe_yaml_error(exc: yaml.YAMLError) -> str:
     # str(exc) quotes the broken line, which could hold a pasted secret: give the position only
     if isinstance(exc, yaml.MarkedYAMLError) and exc.problem_mark is not None:
         mark = exc.problem_mark

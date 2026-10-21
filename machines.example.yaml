@@ -1,0 +1,27 @@
+# Machines no platform reports: physical servers, or VMs on a platform Oneglass does not read.
+# Read by the manual adapter; add it to the source next to the platforms:
+#
+#   source: [harvester, xcpng, hcloud, manual]
+#   systems:
+#     manual: {type: manual, options: {file: machines.yaml}}   # next to the config file
+#
+# Keep this file in git, so that every change is reviewed. Check it with: oneglass show manual
+# Rules see these machines like any VM: by name ("db*"), by `running`, `kind` or any attribute.
+# No secrets here (IPMI passwords and the like): keys that look like one are an error.
+
+machines:
+  - name: backup-srv-01.example.net    # required; unique, case does not matter
+    kind: bare-metal                   # or vm; default bare-metal
+    ips: [203.0.113.41]                # every address other systems may know it by
+    macs: ["0c:c4:7a:aa:bb:01"]        # quote MACs
+    attributes: {location: fsn-dc1, role: backup}
+
+  - name: db-phys-01.example.net
+    ips: [192.0.2.51, 10.0.0.51]
+
+  - name: legacy-vm-07                 # a VM on a platform Oneglass does not read
+    kind: vm
+    hostnames: [legacy-vm-07.example.net]
+    uuids: ["4c4c4544-0042-3510-8052-b4c04f4e3732"]
+    running: false                     # off: rules with applies_to {running: true} skip it
+    attributes: {platform: vmware}

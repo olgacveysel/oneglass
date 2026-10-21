@@ -11,12 +11,17 @@ Done: Hetzner Cloud, Hetzner Robot, Icinga 2, Xen Orchestra (XCP-ng), Harvester,
 Wazuh and iTop, tested against answers shaped after their docs;
 the first run on live systems is still to come. Several systems can be the source together.
 Also done: `oneglass show` to set up one system at a time, and Prometheus metrics output
-(`--format prometheus --output FILE`, for the textfile collector). Next: the first run on the
-real systems; fix identity-matching surprises. NetBox later.
+(`--format prometheus --output FILE`, for the textfile collector), and machines listed by hand
+in a YAML file (the `manual` adapter, for physical servers). Next: the first run on the real
+systems; fix identity-matching surprises. NetBox later.
 
 ## M2: see it
-Web view (FastAPI + Jinja2 + HTMX): coverage table, filters, per-asset detail. Textual TUI. Aliases
-file workflow ("why is this ambiguous? add this alias").
+Done: the web view, `oneglass serve` (FastAPI + Jinja2, plain HTML, no JavaScript): overview,
+a machines table with a column per rule, a page per machine, findings and orphans with filters,
+a check every 15 minutes and Check now; deployment notes in docs/deploy.md. Next: HTMX for
+filters without reloading, a `/metrics` endpoint so Prometheus can scrape the web view, the
+aliases file workflow ("why is this ambiguous? add this alias"), editing the machines file
+from the browser, a Textual TUI.
 
 ## M3: wider coverage and packaging
 More sources and targets (Atlassian Assets, Harvester/Proxmox/libvirt, Zabbix, backup freshness).

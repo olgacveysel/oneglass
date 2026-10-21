@@ -44,6 +44,7 @@ uv run ruff format --check .     # formatting
 uv run mypy src tests            # strict, tests included
 uv run oneglass check --demo     # try it with built-in demo data
 uv run oneglass show wazuh --demo  # what one system returns, without rules or matching
+uv run oneglass serve --demo     # the web view on http://127.0.0.1:8080
 ```
 
 All four checks (pytest, ruff check, ruff format, mypy) must pass before any change is finished.
@@ -92,12 +93,18 @@ src/oneglass/
   rules.py       Rule, Requirement, applies(), evaluate_rule()
   config.py      Config, load_config(), the strict YAML loader, secret checks
   engine.py      run(): fetch, match, evaluate -> Report
-  cli.py         Typer commands: check (exit codes: see above), show (one system's records)
+  cli.py         Typer commands: check (exit codes: see above), show (one system's records),
+                 serve (the web view)
   metrics.py     the report as Prometheus text format (check --format prometheus)
+  web/           oneglass serve: FastAPI + Jinja2, plain HTML, no JavaScript
+    checker.py   Checker: a check every interval and on Check now, the latest Snapshot
+    app.py       create_app(): the pages (overview, machines, machine, findings, orphans)
+    templates/   Jinja2 templates (autoescaped); static/ holds the CSS and the icon
   adapters/
     base.py      Adapter (abstract), REGISTRY, @register, AdapterError, parse_options, read_secret
     http.py      HttpOptions and Api: the read-only HTTP client every HTTP adapter uses
     demo.py      demo adapters with made-up data and planted gaps
+    manual.py    machines listed by hand in a YAML file (machines.example.yaml), no HTTP
 tests/           pytest; mirror the module names
 docs/ROADMAP.md  milestones
 ```
@@ -123,9 +130,15 @@ docs/ROADMAP.md  milestones
 - **Several sources**: `source: [harvester, xcpng, hcloud]` makes them one list. Source ids are
   prefixed with their system inside the engine, and every source machine has the attribute
   `source_system`. A machine listed by two sources is ambiguous everywhere, so the engine warns.
+  Machines no platform reports (physical servers) come from the `manual` adapter's file, as one
+  more source. Relative `file` and `*_file` options are relative to the config file.
 - **Finding**: `ok`, `missing`, `unhealthy`, `ambiguous`, `orphan` (a system knows something the
   source does not), or `unavailable` (the system could not be read). Each gap has a `severity`;
   findings that rest on a match say how in `matched_by` (`short` is weak evidence).
+- **Report**: the findings, plus `assets` (every source machine with the records each system tied
+  to it, `matched`, and the records that could be it, `ambiguous`) and `orphans` (the records
+  themselves). Rule findings carry `asset_id`, the machine's `<source>/<native id>`, since names
+  need not be unique. The web view and `--format json` show these.
 - **Config YAML**: only lowercase `true`/`false` are booleans and only plain integers and decimals
   are numbers; `yes`, `off`, `010`, `52:54:00:12:34:56` or `2026-10-20` stay text.
 
@@ -175,5 +188,7 @@ installed on servers. No SaaS component.
 ## Current milestone
 
 See `docs/ROADMAP.md`. M1, real read-only adapters: Hetzner Cloud, Hetzner Robot, Icinga 2, Xen
-Orchestra (XCP-ng), Harvester, Prometheus, Wazuh and iTop are done. Next: the first run on the
-real systems (fix what it finds), then Prometheus metrics output; NetBox later.
+Orchestra (XCP-ng), Harvester, Prometheus, Wazuh and iTop are done, with `oneglass show`,
+Prometheus metrics output and a hand-written machines list (`manual`). M2's first web view
+(`oneglass serve`) is done. Next: the first run on the real systems whenever the accounts are
+ready; then more of M2 (HTMX, the alias workflow); NetBox later.

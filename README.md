@@ -6,7 +6,8 @@
 <p align="center">One view of what's covered, and what's missing.</p>
 
 > **Status: pre-alpha.** The first real adapters (Hetzner Cloud, Hetzner Robot, Icinga 2, Xen
-> Orchestra, Harvester, Prometheus, Wazuh, iTop) are tested against answers shaped after their documentation, not yet against live systems. More are next, see
+> Orchestra, Harvester, Prometheus, Wazuh, iTop, and a hand-written machines list) are tested
+> against answers shaped after their documentation, not yet against live systems. More are next, see
 > [docs/ROADMAP.md](docs/ROADMAP.md).
 
 Every new server has to be added to a handful of tools: your inventory (NetBox, a CMDB), monitoring,
@@ -38,7 +39,26 @@ example while you set it up, use `oneglass show <system>`: `uv run oneglass show
 It works in cron and CI: exit code `0` means no gaps, `1` means gaps were found, and `2` means the
 run could not complete (a config error, a system that could not be read, or nothing to check).
 Orphans are warnings and only fail the run with `--fail-on warning`. `--format json` gives output
-for scripts.
+for scripts: every finding, and every machine with the records each system tied to it (and how:
+UUID, MAC, name, IP), or that could be it.
+
+## Web view
+
+```bash
+uv run oneglass serve --demo        # or --config oneglass.yaml
+```
+
+Then open http://127.0.0.1:8080. It checks every 15 minutes (`--interval`) and has a Check now
+button. Its pages:
+
+- the overview: coverage per rule, and which systems could be read
+- machines: one row per machine, one column per rule, so a gap stands out
+- each machine: what every system has of it, how it was matched, and why a record is ambiguous
+- findings and orphans, with filters
+
+Plain HTML, no JavaScript. It has no login of its own and listens only on 127.0.0.1; for a team,
+put a reverse proxy with a login in front. [docs/deploy.md](docs/deploy.md) shows a systemd
+service and an nginx setup.
 
 ## Results in Prometheus and Grafana
 
@@ -83,7 +103,12 @@ Every system can be the source of truth or one of the systems checked against it
 | `prometheus` | Prometheus (also Thanos, Mimir, Grafana Cloud) | machines scraped by one job (`up{job=...}`): host, up or down | none, basic auth, or a token for a proxy; the query API only reads |
 | `wazuh` | Wazuh server API | agents: name, IP (not shared NAT addresses), status (active, disconnected, never_connected, pending), groups | API user with the built-in `agents_readonly` role |
 | `itop` | iTop | CIs of virtual machines (or other classes): name, management IP, status (production, implementation, stock, obsolete), organization | user with REST Services User plus a read-only profile, or a personal token |
+| `manual` | machines listed by hand | a YAML file of machines no platform reports (physical servers): name, kind, IPs, MACs, UUIDs, running, attributes | none; keep the file in git |
 | `demo-*` | built-in demo data | made-up machines with planted gaps | none |
+
+Physical servers, or VMs on a platform Oneglass does not read, go in a machines file
+([machines.example.yaml](machines.example.yaml)) that is part of the source:
+`source: [harvester, xcpng, hcloud, manual]`. Every rule then checks them like any VM.
 
 Planned: NetBox. Credentials always come from an environment variable
 (`token_env`, `password_env`) or a file (`token_file`, `password_file`), never from the config.
