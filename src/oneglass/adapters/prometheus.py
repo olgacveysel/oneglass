@@ -32,50 +32,21 @@ Each series becomes a Record:
 from __future__ import annotations
 
 import json
-from pathlib import Path
 from typing import Any
 
 import httpx
-from pydantic import SecretStr, model_validator
 
 from ..models import Record
-from .base import Adapter, AdapterError, parse_options, read_secret, register
-from .http import Api, HttpOptions
+from .base import Adapter, AdapterError, parse_options, register
+from .http import Api, LoginOptions
 
 PATH = "/api/v1/query"
 
 
-class PrometheusOptions(HttpOptions):
+class PrometheusOptions(LoginOptions):
     job: str = "node"
     query: str | None = None
     host_label: str = "instance"
-    username: str | None = None
-    password_env: str | None = None
-    password_file: Path | None = None
-
-    @model_validator(mode="after")
-    def _one_login(self) -> PrometheusOptions:
-        password = self.password_env is not None or self.password_file is not None
-        if self.username is None:
-            if password:
-                raise ValueError("password_env or password_file needs a username")
-            return self
-        if not password:
-            raise ValueError("a username needs password_env or password_file")
-        if self.password_env is not None and self.password_file is not None:
-            raise ValueError("set password_env or password_file, not both")
-        if self.token_env is not None or self.token_file is not None:
-            raise ValueError("use a username and password, or a token, not both")
-        return self
-
-    def login(self, system: str) -> tuple[str, SecretStr] | None:
-        """Basic auth for Api(basic=...), or None. Call it from fetch()."""
-        if self.username is None:
-            return None
-        password = read_secret(system, "password", self.password_env, self.password_file)
-        if password is None:  # the validator makes sure that one of the two is set
-            raise AdapterError(system, "set password_env or password_file")
-        return self.username, password
 
 
 @register("prometheus")

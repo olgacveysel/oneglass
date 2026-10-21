@@ -6,7 +6,7 @@
 <p align="center">One view of what's covered, and what's missing.</p>
 
 > **Status: pre-alpha.** The first real adapters (Hetzner Cloud, Hetzner Robot, Icinga 2, Xen
-> Orchestra, Harvester, Prometheus, Wazuh) are tested against answers shaped after their documentation, not yet against live systems. More are next, see
+> Orchestra, Harvester, Prometheus, Wazuh, iTop) are tested against answers shaped after their documentation, not yet against live systems. More are next, see
 > [docs/ROADMAP.md](docs/ROADMAP.md).
 
 Every new server has to be added to a handful of tools: your inventory (NetBox, a CMDB), monitoring,
@@ -61,9 +61,10 @@ Every system can be the source of truth or one of the systems checked against it
 | `harvester` | SUSE Harvester | VMs of the cluster: name, hostname, firmware UUID, IPs (guest agent), MACs, status, labels | ServiceAccount token that may only get and list VMs |
 | `prometheus` | Prometheus (also Thanos, Mimir, Grafana Cloud) | machines scraped by one job (`up{job=...}`): host, up or down | none, basic auth, or a token for a proxy; the query API only reads |
 | `wazuh` | Wazuh server API | agents: name, IP (not shared NAT addresses), status (active, disconnected, never_connected, pending), groups | API user with the built-in `agents_readonly` role |
+| `itop` | iTop | CIs of virtual machines (or other classes): name, management IP, status (production, implementation, stock, obsolete), organization | user with REST Services User plus a read-only profile, or a personal token |
 | `demo-*` | built-in demo data | made-up machines with planted gaps | none |
 
-Planned: iTop, NetBox. Credentials always come from an environment variable
+Planned: NetBox. Credentials always come from an environment variable
 (`token_env`, `password_env`) or a file (`token_file`, `password_file`), never from the config.
 
 ## Contributing

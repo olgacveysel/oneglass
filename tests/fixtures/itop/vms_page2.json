@@ -1,0 +1,11 @@
+{
+  "objects": {
+    "VirtualMachine::14": {
+      "code": 0, "message": "", "class": "VirtualMachine", "key": "14",
+      "fields": {"name": "db-01", "managementip": "", "status": "implementation",
+                 "organization_name": "Demo", "virtualhost_name": "hcloud-nbg1", "osfamily_name": ""}
+    }
+  },
+  "code": 0,
+  "message": "Found: 3"
+}

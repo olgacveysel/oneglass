@@ -1,0 +1,11 @@
+{
+  "objects": {
+    "Server::7": {
+      "code": 0, "message": "", "class": "Server", "key": 7,
+      "fields": {"name": "backup-srv-01", "managementip": "203.0.113.41", "status": "production",
+                 "organization_name": "Demo", "osfamily_name": "Linux"}
+    }
+  },
+  "code": 0,
+  "message": "Found: 1"
+}

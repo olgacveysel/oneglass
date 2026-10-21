@@ -5,6 +5,7 @@ from . import (  # noqa: F401
     hetzner_cloud,
     hetzner_robot,
     icinga2,
+    itop,
     prometheus,
     wazuh,
     xen_orchestra,

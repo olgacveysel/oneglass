@@ -1,6 +1,6 @@
-"""End to end: every VM platform together as the source (Harvester, XCP-ng through Xen Orchestra,
-Hetzner Cloud), checked against Icinga, Prometheus (node_exporter, mysqld_exporter) and Wazuh, with
-rules for running VMs and for database servers."""
+"""End to end: every VM platform together as the source (Harvester, XCP-ng through Xen
+Orchestra, Hetzner Cloud), checked against Icinga, Prometheus (node_exporter, mysqld_exporter),
+Wazuh and iTop, with rules for running VMs, for database servers and for every VM."""
 
 import json
 import logging
@@ -22,6 +22,7 @@ HCLOUD = "https://api.hetzner.cloud/v1"
 ICINGA = "https://icinga-master.example.net:5665"
 PROMETHEUS = "http://prometheus.example.net:9090"
 WAZUH = "https://wazuh-manager.example.net:55000"
+ITOP = "https://itop.example.net"
 
 
 def fixture(name: str) -> Any:
@@ -42,6 +43,7 @@ def config() -> Config:
                 "hcloud": {"type": "hetzner-cloud", "options": {"token_env": "HCLOUD_TOKEN"}},
                 "icinga": {"type": "icinga2", "options": {"url": ICINGA, **login}},
                 "wazuh": {"type": "wazuh", "options": {"url": WAZUH, **login}},
+                "itop": {"type": "itop", "options": {"url": ITOP, **login}},
                 "prom-node": {"type": "prometheus", "options": {"url": PROMETHEUS, "job": "node"}},
                 "prom-mysql": {
                     "type": "prometheus",
@@ -64,6 +66,10 @@ def config() -> Config:
                     "id": "wazuh-agent",
                     "applies_to": {"running": True},
                     "require": {"system": "wazuh", "state": "active"},
+                },
+                {
+                    "id": "in-itop",
+                    "require": {"system": "itop", "state": ["production", "implementation"]},
                 },
                 {
                     "id": "mysql-exporter",
@@ -109,6 +115,7 @@ def serve(router: respx.MockRouter) -> None:
         200, json=fixture("wazuh/authenticate.json")
     )
     router.get(f"{WAZUH}/agents").mock(side_effect=wazuh_agents)
+    router.post(f"{ITOP}/webservices/rest.php").respond(200, json=fixture("itop/vms_all.json"))
 
 
 @pytest.fixture(autouse=True)
@@ -146,6 +153,16 @@ def test_every_vm_platform_together_against_icinga(caplog: pytest.LogCaptureFixt
         ("wazuh-agent", "build-agent-3", Status.UNHEALTHY),  # never connected
         ("wazuh-agent", "web-03", Status.MISSING),
         ("wazuh-agent", "k8s-node-1", Status.OK),
+        # a CI in iTop for every VM, running or not, in production or implementation
+        ("in-itop", "web-01.example.net", Status.OK),
+        ("in-itop", "web-02.example.net", Status.UNHEALTHY),  # its CI is obsolete
+        ("in-itop", "db-01", Status.OK),
+        ("in-itop", "db-02", Status.MISSING),
+        ("in-itop", "db-03", Status.MISSING),
+        ("in-itop", "build-07", Status.MISSING),
+        ("in-itop", "build-agent-3", Status.MISSING),
+        ("in-itop", "web-03", Status.MISSING),
+        ("in-itop", "k8s-node-1", Status.MISSING),
         # mysql-exporter: every database VM in the fixtures is stopped, so none is required
     }
     assert "two sources" not in caplog.text

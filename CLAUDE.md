@@ -145,17 +145,16 @@ docs/ROADMAP.md  milestones
 6. Import the module in `adapters/__init__.py` so it registers.
 7. Add the system to `oneglass.example.yaml` comments and to README's supported list.
 
-Done: `hetzner-cloud`, `hetzner-robot`, `icinga2`, `xen-orchestra`, `harvester`, `prometheus` and
-`wazuh` (their module docstrings record what was checked and when). Starting points for the next adapters. **Verify against the current official docs before
-implementing**; the NetBox notes were checked against NetBox 4.7.3 docs and source in October 2026,
-the others are from memory:
+Done: `hetzner-cloud`, `hetzner-robot`, `icinga2`, `xen-orchestra`, `harvester`, `prometheus`,
+`wazuh` and `itop` (their module docstrings record what was checked and when). Each was built
+from the system's current official docs, read first; do the same for every new adapter. Notes
+for the next one, checked against NetBox 4.7.3 docs and source in October 2026:
 - NetBox: `/api/virtualization/virtual-machines/` and `/api/dcim/devices/` (trailing slash, or a
   302). Tokens: `Bearer nbt_...` (v2, 4.5+) or `Token <key>` (v1, deprecated, gone in 5.0); a
   token's user without view rights gets 200 with an empty list. Paging: `next` link, `limit` is
   capped at 1000 silently. Use `fields=` (4.0+) for light answers; never pin a version in `Accept`
   (406). Device `name` can be null; VM names are unique per cluster only; the role field is `role`;
   MACs are separate objects since 4.2; no UUID field (custom field). Target 4.2 and later.
-- iTop: REST `webservices/rest.php` with `core/get` on classes such as `VirtualMachine`.
 
 ## Conventions
 
@@ -174,5 +173,5 @@ installed on servers. No SaaS component.
 ## Current milestone
 
 See `docs/ROADMAP.md`. M1, real read-only adapters: Hetzner Cloud, Hetzner Robot, Icinga 2, Xen
-Orchestra (XCP-ng), Harvester, Prometheus and Wazuh are done, so every VM platform can be the
-source. Next: iTop; NetBox later.
+Orchestra (XCP-ng), Harvester, Prometheus, Wazuh and iTop are done. Next: the first run on the
+real systems (fix what it finds), then Prometheus metrics output; NetBox later.

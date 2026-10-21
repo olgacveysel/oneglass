@@ -11,7 +11,7 @@ systems:
   netbox: {type: demo-source}      # real: type: netbox (planned)
   wazuh:  {type: demo-wazuh}       # real: type: wazuh, see below
   icinga: {type: demo-icinga}      # real: type: icinga2, see below
-  itop:   {type: demo-itop}        # real: type: itop (planned)
+  itop:   {type: demo-itop}        # real: type: itop, see below
 
   # Hetzner, as a system to check, or as the source of truth (set `source:` to its name).
   # hcloud:                        # one Hetzner Cloud project
@@ -42,6 +42,12 @@ systems:
   #   type: wazuh
   #   options: {url: "https://wazuh-manager.example.net:55000", ca_file: /etc/oneglass/wazuh-api.crt,
   #             username: oneglass, password_env: WAZUH_PASSWORD}
+
+  # iTop, with a user that has REST Services User and a read-only profile, and no organization
+  # limits (CIs of other organizations would silently go missing).
+  # itop:
+  #   type: itop
+  #   options: {url: "https://itop.example.net", username: oneglass, password_env: ITOP_PASSWORD}
 
   # Icinga 2, with a read-only ApiUser (permissions = [ "objects/query/Host" ]). Use the node name
   # in url: Icinga's certificates name the node, not its IP.
@@ -86,6 +92,9 @@ rules:
 
 # applies_to can use the machine's name with wildcards, and `running`, which every VM platform
 # sets. With every VM platform as the source, for example:
+#  - id: in-itop
+#    description: Every VM, running or not, has a CI that is in production or implementation
+#    require: {system: itop, state: [production, implementation]}
 #  - id: node-exporter
 #    description: Every running VM has a node_exporter that Prometheus scrapes
 #    applies_to: {running: true}
