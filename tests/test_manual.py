@@ -64,6 +64,12 @@ def test_a_machine_that_is_off() -> None:
     )
 
 
+def test_the_documented_example_is_valid() -> None:
+    example = Path(__file__).parent.parent / "machines.example.yaml"
+    names = [record.name for record in adapter(example).fetch()]
+    assert names == ["backup-srv-01.example.net", "db-phys-01.example.net", "legacy-vm-07"]
+
+
 def test_no_machines(tmp_path: Path) -> None:
     path = tmp_path / "machines.yaml"
     path.write_text("machines: []\n", encoding="utf-8")

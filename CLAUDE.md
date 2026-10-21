@@ -98,6 +98,7 @@ src/oneglass/
     base.py      Adapter (abstract), REGISTRY, @register, AdapterError, parse_options, read_secret
     http.py      HttpOptions and Api: the read-only HTTP client every HTTP adapter uses
     demo.py      demo adapters with made-up data and planted gaps
+    manual.py    machines listed by hand in a YAML file (machines.example.yaml), no HTTP
 tests/           pytest; mirror the module names
 docs/ROADMAP.md  milestones
 ```
@@ -123,6 +124,8 @@ docs/ROADMAP.md  milestones
 - **Several sources**: `source: [harvester, xcpng, hcloud]` makes them one list. Source ids are
   prefixed with their system inside the engine, and every source machine has the attribute
   `source_system`. A machine listed by two sources is ambiguous everywhere, so the engine warns.
+  Machines no platform reports (physical servers) come from the `manual` adapter's file, as one
+  more source. Relative `file` and `*_file` options are relative to the config file.
 - **Finding**: `ok`, `missing`, `unhealthy`, `ambiguous`, `orphan` (a system knows something the
   source does not), or `unavailable` (the system could not be read). Each gap has a `severity`;
   findings that rest on a match say how in `matched_by` (`short` is weak evidence).
@@ -175,5 +178,7 @@ installed on servers. No SaaS component.
 ## Current milestone
 
 See `docs/ROADMAP.md`. M1, real read-only adapters: Hetzner Cloud, Hetzner Robot, Icinga 2, Xen
-Orchestra (XCP-ng), Harvester, Prometheus, Wazuh and iTop are done. Next: the first run on the
-real systems (fix what it finds), then Prometheus metrics output; NetBox later.
+Orchestra (XCP-ng), Harvester, Prometheus, Wazuh and iTop are done, with `oneglass show`,
+Prometheus metrics output and a hand-written machines list (`manual`). Next: M2's web view
+(`oneglass serve`); the first run on the real systems whenever the accounts are ready; NetBox
+later.
