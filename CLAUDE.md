@@ -44,6 +44,7 @@ uv run ruff format --check .     # formatting
 uv run mypy src tests            # strict, tests included
 uv run oneglass check --demo     # try it with built-in demo data
 uv run oneglass show wazuh --demo  # what one system returns, without rules or matching
+uv run oneglass serve --demo     # the web view on http://127.0.0.1:8080
 ```
 
 All four checks (pytest, ruff check, ruff format, mypy) must pass before any change is finished.
@@ -92,8 +93,13 @@ src/oneglass/
   rules.py       Rule, Requirement, applies(), evaluate_rule()
   config.py      Config, load_config(), the strict YAML loader, secret checks
   engine.py      run(): fetch, match, evaluate -> Report
-  cli.py         Typer commands: check (exit codes: see above), show (one system's records)
+  cli.py         Typer commands: check (exit codes: see above), show (one system's records),
+                 serve (the web view)
   metrics.py     the report as Prometheus text format (check --format prometheus)
+  web/           oneglass serve: FastAPI + Jinja2, plain HTML, no JavaScript
+    checker.py   Checker: a check every interval and on Check now, the latest Snapshot
+    app.py       create_app(): the pages (overview, machines, machine, findings, orphans)
+    templates/   Jinja2 templates (autoescaped); static/ holds the CSS and the icon
   adapters/
     base.py      Adapter (abstract), REGISTRY, @register, AdapterError, parse_options, read_secret
     http.py      HttpOptions and Api: the read-only HTTP client every HTTP adapter uses
@@ -183,6 +189,6 @@ installed on servers. No SaaS component.
 
 See `docs/ROADMAP.md`. M1, real read-only adapters: Hetzner Cloud, Hetzner Robot, Icinga 2, Xen
 Orchestra (XCP-ng), Harvester, Prometheus, Wazuh and iTop are done, with `oneglass show`,
-Prometheus metrics output and a hand-written machines list (`manual`). Next: M2's web view
-(`oneglass serve`); the first run on the real systems whenever the accounts are ready; NetBox
-later.
+Prometheus metrics output and a hand-written machines list (`manual`). M2's first web view
+(`oneglass serve`) is done. Next: the first run on the real systems whenever the accounts are
+ready; then more of M2 (HTMX, the alias workflow); NetBox later.

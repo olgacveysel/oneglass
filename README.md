@@ -42,6 +42,24 @@ Orphans are warnings and only fail the run with `--fail-on warning`. `--format j
 for scripts: every finding, and every machine with the records each system tied to it (and how:
 UUID, MAC, name, IP), or that could be it.
 
+## Web view
+
+```bash
+uv run oneglass serve --demo        # or --config oneglass.yaml
+```
+
+Then open http://127.0.0.1:8080. It checks every 15 minutes (`--interval`) and has a Check now
+button. Its pages:
+
+- the overview: coverage per rule, and which systems could be read
+- machines: one row per machine, one column per rule, so a gap stands out
+- each machine: what every system has of it, how it was matched, and why a record is ambiguous
+- findings and orphans, with filters
+
+Plain HTML, no JavaScript. It has no login of its own and listens only on 127.0.0.1; for a team,
+put a reverse proxy with a login in front. [docs/deploy.md](docs/deploy.md) shows a systemd
+service and an nginx setup.
+
 ## Results in Prometheus and Grafana
 
 `--format prometheus --output FILE` writes the results in Prometheus' text format, for the
