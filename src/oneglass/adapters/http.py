@@ -106,6 +106,39 @@ class BasicAuthOptions(HttpOptions):
         return self.username, password
 
 
+class LoginOptions(HttpOptions):
+    """HttpOptions for systems that take basic auth or a token, or no login (Prometheus, iTop):
+    username with password_env or password_file, or token_env or token_file."""
+
+    username: str | None = None
+    password_env: str | None = None
+    password_file: Path | None = None
+
+    @model_validator(mode="after")
+    def _one_login(self) -> LoginOptions:
+        password = self.password_env is not None or self.password_file is not None
+        if self.username is None:
+            if password:
+                raise ValueError("password_env or password_file needs a username")
+            return self
+        if not password:
+            raise ValueError("a username needs password_env or password_file")
+        if self.password_env is not None and self.password_file is not None:
+            raise ValueError("set password_env or password_file, not both")
+        if self.token_env is not None or self.token_file is not None:
+            raise ValueError("use a username and password, or a token, not both")
+        return self
+
+    def login(self, system: str) -> tuple[str, SecretStr] | None:
+        """Basic auth for Api(basic=...), or None without a username. Call it from fetch()."""
+        if self.username is None:
+            return None
+        password = read_secret(system, "password", self.password_env, self.password_file)
+        if password is None:  # the validator makes sure that one of the two is set
+            raise AdapterError(system, "set password_env or password_file")
+        return self.username, password
+
+
 class Api:
     """A read-only HTTP client for one system; use it as a context manager. Every failure is an
     AdapterError that names the system, says what to check, and never holds a secret."""
