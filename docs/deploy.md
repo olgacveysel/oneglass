@@ -130,8 +130,42 @@ For single sign-on (Keycloak, Entra ID, Google), put
 [oauth2-proxy](https://oauth2-proxy.github.io/oauth2-proxy/) or your proxy's OIDC support in
 place of basic auth; Oneglass needs nothing for it.
 
+## Prometheus
+
+`/metrics` has the latest check in Prometheus' text format, the same metrics as
+`oneglass check --format prometheus` (see the README for queries). Scrape it instead of writing
+the file from cron, not as well: both would count every gap twice. Before the first check
+ends it answers 503, so the scrape counts as down for that minute; after a failed check it says
+only `oneglass_run_complete 0`.
+
+Prometheus on the same machine scrapes it directly:
+
+```yaml
+scrape_configs:
+  - job_name: oneglass
+    scrape_interval: 1m              # results change once per check; more often adds nothing
+    static_configs:
+      - targets: ["127.0.0.1:8080"]
+```
+
+From elsewhere, through the reverse proxy and its login, with a user of its own
+(`sudo htpasswd /etc/nginx/oneglass.htpasswd prometheus`):
+
+```yaml
+scrape_configs:
+  - job_name: oneglass
+    scrape_interval: 1m
+    scheme: https
+    metrics_path: /metrics           # /oneglass/metrics under a path
+    basic_auth:
+      username: prometheus
+      password_file: /etc/prometheus/oneglass-password
+    static_configs:
+      - targets: ["oneglass.example.net"]
+```
+
 ## Watching Oneglass itself
 
 `/` answers GET and HEAD. Icinga can watch it like any web page, for example with `check_http`
-on the proxy's address. The Prometheus metrics come from `oneglass check --format prometheus`
-in cron, as before (see the README); the web view does not write them.
+on the proxy's address. With Prometheus scraping it, `up{job="oneglass"} == 0` says the web
+view is down, and `oneglass_run_complete == 0` that a check failed.

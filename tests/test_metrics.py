@@ -20,7 +20,7 @@ SAMPLE = re.compile(r'^[a-z_]+(\{([a-z_]+="([^"\\\n]|\\["\\n])*",?)+\})? [0-9.e+
 
 def demo_metrics() -> str:
     config = demo_config()
-    return exposition(run(config), config, finished=1792555200.5)
+    return exposition(run(config), config, finished=1792555200.5, duration=2.25)
 
 
 def check(*args: str) -> Result:
@@ -41,6 +41,7 @@ def test_each_metric_is_described_once() -> None:
     assert set(names) == {
         "oneglass_run_complete",
         "oneglass_last_run_timestamp_seconds",
+        "oneglass_check_duration_seconds",
         "oneglass_source_machines",
         "oneglass_system_up",
         "oneglass_checks",
@@ -55,6 +56,7 @@ def test_the_demo_as_metrics() -> None:
     expected = {
         "oneglass_run_complete 1",
         "oneglass_last_run_timestamp_seconds 1792555200.5",
+        "oneglass_check_duration_seconds 2.25",
         'oneglass_source_machines{source="netbox"} 8',
         'oneglass_system_up{system="netbox"} 1',
         'oneglass_system_up{system="wazuh"} 1',
@@ -87,7 +89,7 @@ def test_an_odd_asset_name_stays_valid() -> None:
     report = run(config)
     odd = Finding(rule_id="orphan", status=Status.ORPHAN, system="wazuh", asset='lab "b"\\x')
     report.findings.append(odd)
-    text = exposition(report, config, finished=1.0)
+    text = exposition(report, config, finished=1.0, duration=0.5)
     for line in text.splitlines():
         assert line.startswith("#") or SAMPLE.match(line), line
 
@@ -130,6 +132,7 @@ def test_cli_prometheus_format_keeps_the_exit_code() -> None:
     result = check("--demo", "--format", "prometheus")
     assert result.exit_code == 1  # gaps, as with every other format
     assert "oneglass_run_complete 1" in result.stdout
+    assert re.search(r"^oneglass_check_duration_seconds \d+(\.\d+)?$", result.stdout, re.M)
 
 
 def test_cli_an_unreadable_system_is_down(write_config: WriteConfig) -> None:

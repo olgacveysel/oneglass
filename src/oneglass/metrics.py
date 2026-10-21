@@ -1,5 +1,6 @@
-"""Oneglass's results as Prometheus metrics, in the text format that node_exporter's textfile
-collector (and windows_exporter's) reads: oneglass check --format prometheus --output FILE.
+"""Oneglass's results as Prometheus metrics, in the text format: for node_exporter's (and
+windows_exporter's) textfile collector with oneglass check --format prometheus --output FILE, or
+scraped from oneglass serve at /metrics.
 
 Written by hand rather than with prometheus_client: the format is small, and it keeps the
 dependencies as they are.
@@ -19,6 +20,7 @@ from .models import Status
 HELP = {
     "oneglass_run_complete": "1 if every system could be read, 0 if not.",
     "oneglass_last_run_timestamp_seconds": "When the run ended, in seconds since 1970.",
+    "oneglass_check_duration_seconds": "How long the run took, in seconds.",
     "oneglass_source_machines": "Machines each source of truth returned.",
     "oneglass_system_up": "1 if the system could be read, 0 if it was unavailable.",
     "oneglass_checks": "Machines each rule applies to: one check each.",
@@ -30,11 +32,13 @@ HELP = {
 Labels = tuple[tuple[str, str], ...]
 
 
-def exposition(report: Report, config: Config, finished: float) -> str:
-    """The whole report as metrics. finished: when the run ended (time.time())."""
+def exposition(report: Report, config: Config, finished: float, duration: float) -> str:
+    """The whole report as metrics. finished: when the run ended (time.time()); duration: how
+    long it took, in seconds."""
     samples: dict[str, list[tuple[Labels, float]]] = {name: [] for name in HELP}
     samples["oneglass_run_complete"].append(((), 1 if report.complete else 0))
     samples["oneglass_last_run_timestamp_seconds"].append(((), round(finished, 3)))
+    samples["oneglass_check_duration_seconds"].append(((), round(duration, 3)))
     for source, count in report.sources.items():
         samples["oneglass_source_machines"].append(((("source", source),), count))
     for system in config.systems:

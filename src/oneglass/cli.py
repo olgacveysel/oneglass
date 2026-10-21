@@ -88,6 +88,7 @@ def check(
         _fail("--format must be table, json or prometheus")
     if output is not None and fmt == "table":
         _fail("--output needs --format json or prometheus")
+    started = time.monotonic()
     try:
         cfg = _config(config, demo, debug)
         report = _run(cfg, debug)
@@ -96,7 +97,7 @@ def check(
             _emit(failed_run(time.time()), output)
         raise
 
-    _print_report(report, cfg, fmt, show_all, output)
+    _print_report(report, cfg, fmt, show_all, output, time.monotonic() - started)
     if debug:
         for error in report.exceptions.values():
             traceback.print_exception(error)
@@ -252,13 +253,13 @@ def _fail(message: str, exc: BaseException | None = None) -> NoReturn:
 
 
 def _print_report(
-    report: Report, cfg: Config, fmt: str, show_all: bool, output: Path | None
+    report: Report, cfg: Config, fmt: str, show_all: bool, output: Path | None, duration: float
 ) -> None:
     if fmt == "json":
         _emit(report.model_dump_json(indent=2), output)
         return
     if fmt == "prometheus":
-        _emit(exposition(report, cfg, time.time()), output)
+        _emit(exposition(report, cfg, time.time(), duration), output)
         return
     _print_table(report.findings, show_all)
     errors = sum(f.severity is Severity.ERROR for f in report.gaps)

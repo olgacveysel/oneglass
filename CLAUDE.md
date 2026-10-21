@@ -95,10 +95,11 @@ src/oneglass/
   engine.py      run(): fetch, match, evaluate -> Report
   cli.py         Typer commands: check (exit codes: see above), show (one system's records),
                  serve (the web view)
-  metrics.py     the report as Prometheus text format (check --format prometheus)
+  metrics.py     the report as Prometheus text format (check --format prometheus, /metrics)
   web/           oneglass serve: FastAPI + Jinja2, plain HTML, no JavaScript
     checker.py   Checker: a check every interval and on Check now, the latest Snapshot
-    app.py       create_app(): the pages (overview, machines, machine, findings, orphans)
+    app.py       create_app(): the pages (overview, machines, machine, findings, orphans),
+                 /metrics
     templates/   Jinja2 templates (autoescaped); static/ holds the CSS and the icon
   adapters/
     base.py      Adapter (abstract), REGISTRY, @register, AdapterError, parse_options, read_secret
