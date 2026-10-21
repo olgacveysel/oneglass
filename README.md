@@ -6,7 +6,7 @@
 <p align="center">One view of what's covered, and what's missing.</p>
 
 > **Status: pre-alpha.** The first real adapters (Hetzner Cloud, Hetzner Robot, Icinga 2, Xen
-> Orchestra) are tested against answers shaped after their documentation, not yet against live systems. More are next, see
+> Orchestra, Harvester) are tested against answers shaped after their documentation, not yet against live systems. More are next, see
 > [docs/ROADMAP.md](docs/ROADMAP.md).
 
 Every new server has to be added to a handful of tools: your inventory (NetBox, a CMDB), monitoring,
@@ -58,9 +58,10 @@ Every system can be the source of truth or one of the systems checked against it
 | `hetzner-robot` | Hetzner Robot | dedicated servers: name, IPs, status, cancelled | webservice user and password (cannot be made read-only; see the adapter's docs) |
 | `icinga2` | Icinga 2 | hosts: name, address, state (up, down, unreachable, pending), groups | API user with only `objects/query/Host` (read-only) |
 | `xen-orchestra` | XCP-ng, through Xen Orchestra (XOA) | VMs of every pool: name, UUID, IPs (guest tools), MACs, power state, pool, tags | user with the built-in **Read only** role (XOA: Essential+ bundle) |
+| `harvester` | SUSE Harvester | VMs of the cluster: name, hostname, firmware UUID, IPs (guest agent), MACs, status, labels | ServiceAccount token that may only get and list VMs |
 | `demo-*` | built-in demo data | made-up machines with planted gaps | none |
 
-Planned: Harvester, Prometheus, Wazuh, iTop, NetBox. Credentials always come from an environment variable
+Planned: Prometheus, Wazuh, iTop, NetBox. Credentials always come from an environment variable
 (`token_env`, `password_env`) or a file (`token_file`, `password_file`), never from the config.
 
 ## Contributing

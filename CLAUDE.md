@@ -145,8 +145,8 @@ docs/ROADMAP.md  milestones
 6. Import the module in `adapters/__init__.py` so it registers.
 7. Add the system to `oneglass.example.yaml` comments and to README's supported list.
 
-Done: `hetzner-cloud`, `hetzner-robot`, `icinga2` and `xen-orchestra` (their module docstrings
-record what was checked and when). Starting points for the next adapters. **Verify against the current official docs before
+Done: `hetzner-cloud`, `hetzner-robot`, `icinga2`, `xen-orchestra` and `harvester` (their module
+docstrings record what was checked and when). Starting points for the next adapters. **Verify against the current official docs before
 implementing**; the NetBox notes were checked against NetBox 4.7.3 docs and source in October 2026,
 the others are from memory:
 - NetBox: `/api/virtualization/virtual-machines/` and `/api/dcim/devices/` (trailing slash, or a
@@ -174,6 +174,6 @@ installed on servers. No SaaS component.
 
 ## Current milestone
 
-See `docs/ROADMAP.md`. M1, real read-only adapters: Hetzner Cloud, Hetzner Robot, Icinga 2 and
-Xen Orchestra (XCP-ng) are done. Next, in this order: Harvester (with XCP-ng and Hetzner Cloud,
-the source), Prometheus (node_exporter, mysqld_exporter), Wazuh, iTop; NetBox later.
+See `docs/ROADMAP.md`. M1, real read-only adapters: Hetzner Cloud, Hetzner Robot, Icinga 2, Xen
+Orchestra (XCP-ng) and Harvester are done, so every VM platform can be the source. Next, in this
+order: Prometheus (node_exporter, mysqld_exporter), Wazuh, iTop; NetBox later.
