@@ -6,6 +6,7 @@ from . import (  # noqa: F401
     hetzner_robot,
     icinga2,
     prometheus,
+    wazuh,
     xen_orchestra,
 )
 from .base import REGISTRY, Adapter, AdapterError, register

@@ -1,0 +1,10 @@
+{
+  "data": {
+    "affected_items": [{"id": "001", "name": "web-01", "ip": "203.0.113.11", "status": "active"}],
+    "total_affected_items": 1,
+    "total_failed_items": 1,
+    "failed_items": [{"error": {"code": 1707, "message": "Cannot send request, agent is not active"}, "id": ["002"]}]
+  },
+  "message": "Some agents information was not returned",
+  "error": 2
+}

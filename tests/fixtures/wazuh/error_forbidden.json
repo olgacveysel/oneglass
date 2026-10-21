@@ -1,0 +1,2 @@
+{"title": "Permission Denied", "detail": "Permission denied: Resource type: *:*", "error": 4000,
+ "remediation": "Please, make sure you have permissions to execute the current request."}

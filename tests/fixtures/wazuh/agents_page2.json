@@ -1,0 +1,17 @@
+{
+  "data": {
+    "affected_items": [
+      {"id": "003", "name": "build-agent-3", "ip": "any", "registerIP": "any", "status": "never_connected",
+       "group": ["default"]},
+      {"id": "004", "name": "k8s-node-1", "ip": "10.0.5.1", "registerIP": "any", "status": "active",
+       "os": {"name": "SLES", "platform": "sles"}, "group": ["default"], "version": "Wazuh v4.14.9"},
+      {"id": "005", "name": "k8s-node-2", "ip": "10.0.5.1", "registerIP": "any", "status": "active",
+       "os": {"name": "SLES", "platform": "sles"}, "group": ["default"], "version": "Wazuh v4.14.9"}
+    ],
+    "total_affected_items": 6,
+    "total_failed_items": 0,
+    "failed_items": []
+  },
+  "message": "All selected agents information was returned",
+  "error": 0
+}
