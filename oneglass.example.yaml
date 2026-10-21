@@ -62,6 +62,13 @@ rules:
 #    applies_to: {role: prod}
 #    require: {system: hcloud, state: running}
 
+# applies_to can use the machine's name with wildcards, and `running`, which every VM platform
+# sets. With every VM platform as the source, for example:
+#  - id: mysql-exporter
+#    description: Every running database server (name starts with db) has a MySQL exporter that is up
+#    applies_to: {running: true, name: "db*"}
+#    require: {system: prom-mysql, state: up}
+
 # Also report things these systems know that the source of truth does not. These are warnings:
 # they fail the run only with --fail-on warning.
 orphans: [wazuh, icinga, itop]
