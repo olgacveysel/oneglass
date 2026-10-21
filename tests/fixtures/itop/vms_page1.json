@@ -1,0 +1,16 @@
+{
+  "objects": {
+    "VirtualMachine::12": {
+      "code": 0, "message": "", "class": "VirtualMachine", "key": "12",
+      "fields": {"name": "web-01.example.net", "managementip": "203.0.113.11", "status": "production",
+                 "organization_name": "Demo", "virtualhost_name": "hcloud-fsn1", "osfamily_name": "Linux"}
+    },
+    "VirtualMachine::13": {
+      "code": 0, "message": "", "class": "VirtualMachine", "key": "13",
+      "fields": {"name": "web-02.example.net", "managementip": "192.0.2.12", "status": "obsolete",
+                 "organization_name": "Demo", "virtualhost_name": "pool-prod", "osfamily_name": "Linux"}
+    }
+  },
+  "code": 0,
+  "message": "Found: 3"
+}

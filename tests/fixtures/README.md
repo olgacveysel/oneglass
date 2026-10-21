@@ -19,6 +19,10 @@ names and documentation-only addresses (192.0.2.0/24, 203.0.113.0/24, 2001:db8::
 - `wazuh/`: Wazuh server API (`POST /security/user/authenticate`, `GET /agents` pages, a partial
   answer, error bodies), shaped after the Wazuh 4.14 documentation and its OpenAPI spec (October
   2026).
+- `itop/`: iTop REST/JSON API (`core/get` answers for VirtualMachine and Server, `objects: null`,
+  error codes in the body), shaped after
+  https://www.itophub.io/wiki/page?id=latest:advancedtopics:rest_json and the iTop 3.3.0 source
+  (October 2026).
 - `icinga2/`: Icinga 2 REST API `GET /v1/objects/hosts` and its error answers, shaped after
   https://icinga.com/docs/icinga-2/latest/doc/12-icinga2-api/ and the v2.16.5 source (October
   2026). Numbers are floats, as Icinga sends them.
