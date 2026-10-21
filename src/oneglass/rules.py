@@ -7,6 +7,7 @@ record exists, in whatever state.
 
 from __future__ import annotations
 
+import fnmatch
 from typing import TYPE_CHECKING, Any
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -56,15 +57,29 @@ class Rule(BaseModel):
 
 
 def applies(rule: Rule, asset: Record) -> bool:
+    """Every key must match. `name` is the machine's own name; any other key an attribute, and
+    an asset without that attribute does not match. Values compare case-insensitively, and * and
+    ? are wildcards: name: "db*" matches db-01 and DB-02.example.net."""
     for key, allowed in rule.applies_to.items():
-        if key not in asset.attributes:
+        values: list[object]
+        if key == "name":
+            values = [asset.name]
+        elif key in asset.attributes:
+            value = asset.attributes[key]
+            values = list(value) if isinstance(value, list) else [value]
+        else:
             return False
-        value = asset.attributes[key]
-        values = value if isinstance(value, list) else [value]
-        wanted = {a.lower() for a in allowed}  # "Prod" matches prod; YAML true matches True
-        if not any(str(v).lower() in wanted for v in values):
+        if not any(_matches(str(v), allowed) for v in values):
             return False
     return True
+
+
+def _matches(value: str, patterns: list[str]) -> bool:
+    # "[" is plain text, not the start of a character class
+    return any(
+        fnmatch.fnmatchcase(value.lower(), pattern.lower().replace("[", "[[]"))
+        for pattern in patterns
+    )
 
 
 def evaluate_rule(rule: Rule, asset: Record, result: SystemResult) -> Finding:

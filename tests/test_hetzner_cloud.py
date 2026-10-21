@@ -61,12 +61,13 @@ def test_servers_become_records(mock: respx.MockRouter) -> None:
     assert web.state == "running"
     assert web.attributes == {
         "status": "running",
+        "running": True,
         "location": "fsn1",
         "server_type": "cpx22",
         "label_env": "prod",
         "label_role": "web",
     }
-    assert records[1].state == "off"
+    assert (records[1].state, records[1].attributes["running"]) == ("off", False)
     assert route.calls.last.request.headers["Authorization"] == "Bearer hc-test-token"
     assert [c.request.url.params["per_page"] for c in route.calls] == ["50", "50"]
 
@@ -75,7 +76,12 @@ def test_a_server_with_missing_fields(mock: respx.MockRouter) -> None:
     serve_two_pages(mock)
     build = adapter().fetch()[2]  # no public IPs, no private network, no labels
     assert (build.name, build.ips, build.macs, build.state) == ("build-07", [], [], "initializing")
-    assert build.attributes == {"status": "initializing", "location": "hel1", "server_type": "cx23"}
+    assert build.attributes == {
+        "status": "initializing",
+        "running": False,
+        "location": "hel1",
+        "server_type": "cx23",
+    }
 
 
 def test_a_project_without_servers(mock: respx.MockRouter) -> None:

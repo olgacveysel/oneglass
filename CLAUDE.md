@@ -113,9 +113,11 @@ docs/ROADMAP.md  milestones
   apart (loopback, placeholders, anything several source machines share) are ignored. Config
   `aliases` map odd names to the name the source uses; `matching` sets `short_names` and
   `ignore_ips`.
-- **Rule**: for every source asset where `applies_to` matches (values compare case-insensitively),
-  the system in `require.system` must have a record whose state is in `require.state`. The
-  default, `present`, accepts a record in any state; `state: up` asks for that state.
+- **Rule**: for every source asset where `applies_to` matches, the system in `require.system`
+  must have a record whose state is in `require.state`. The default, `present`, accepts a record
+  in any state; `state: up` asks for that state. `applies_to` keys are attributes, except `name`
+  (the machine's own name); values compare case-insensitively with `*` and `?` as wildcards, so
+  `name: "db*"` picks the database servers. A machine without that attribute does not match.
 - **Several sources**: `source: [harvester, xcpng, hcloud]` makes them one list. Source ids are
   prefixed with their system inside the engine, and every source machine has the attribute
   `source_system`. A machine listed by two sources is ambiguous everywhere, so the engine warns.
@@ -130,6 +132,8 @@ docs/ROADMAP.md  milestones
 1. New file `src/oneglass/adapters/<name>.py`, about 100 to 150 lines. One class, `@register("<type>")`.
 2. `fetch()` returns `list[Record]`, read-only. Fill as many identity fields as the system offers.
    A source adapter gives every record a unique `native_id`, prefixed by kind: `vm:5`, `device:5`.
+   A VM platform also sets the attribute `running` (true/false): it is the one key that rules can
+   use across all platforms, whose own state words differ.
 3. HTTP APIs: use `adapters/http.py` (its docstring has a complete example), not httpx directly.
    Extend `HttpOptions` with the adapter's own options and check them in `__init__` with
    `parse_options`; create the `Api` in `fetch()`. It brings timeouts, TLS, paging (`follow_next`,
