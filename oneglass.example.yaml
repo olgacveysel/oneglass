@@ -65,7 +65,8 @@ systems:
   #     password_env: ICINGA_PASSWORD
   #     groups: [linux-servers]                  # only machines, not website or switch checks
 
-# Optional: map odd names in other systems to the name the source uses
+# Optional: map odd names in other systems to the name the source uses. `oneglass suggest`
+# proposes these from the latest check; read them, then copy what is right here.
 aliases: {}
 #  PRODAPI007: prod-api-07.example.net
 
@@ -73,6 +74,8 @@ aliases: {}
 # matching:
 #   short_names: auto            # auto: use short hostnames when nothing contradicts them; off: never
 #   ignore_ips: [10.99.0.0/16]   # addresses that tell machines apart for nothing (NAT pools, VIPs)
+#   domains:                     # a domain that stands for another, in every system
+#     example.local: example.net #   web-01.example.local is web-01.example.net
 
 rules:
   - id: wazuh-agent-active

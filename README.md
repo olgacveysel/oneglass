@@ -116,6 +116,14 @@ a newer version replaces it. To manage it through files instead:
 3. **Rules** say what must be true, e.g. "every production machine has an active Wazuh agent".
 4. **Findings** list what is missing, unhealthy, ambiguous or orphaned.
 
+**When systems name a machine differently**, Oneglass suggests what to add to the config, and
+never applies it itself. `uv run oneglass suggest --config oneglass.yaml` (or the web view's
+Suggestions page) proposes an alias when a record shares its short name with exactly one machine
+that system has no record of (`web-01.example.local: web-01.example.net`), and a domain mapping
+when several do (`matching: {domains: {example.local: example.net}}`). A record that could be
+several machines gets one alias per machine, to choose from. Suggestions come from names only,
+and records whose evidence contradicts itself get none: there the data needs fixing.
+
 ## Supported systems
 
 Every system can be the source of truth or one of the systems checked against it.

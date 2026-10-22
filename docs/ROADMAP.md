@@ -19,8 +19,9 @@ systems; fix identity-matching surprises. NetBox later.
 Done: the web view, `oneglass serve` (FastAPI + Jinja2, plain HTML, no JavaScript): overview,
 a machines table with a column per rule, a page per machine, findings and orphans with filters,
 a check every 15 minutes and Check now, `/metrics` for Prometheus; deployment notes in
-docs/deploy.md. Next: HTMX for filters without reloading, the aliases file workflow ("why is
-this ambiguous? add this alias"), editing the machines file from the browser, a Textual TUI.
+docs/deploy.md. Also done: suggestions for aliases and domain mappings (`oneglass suggest`, a
+Suggestions page), and `matching.domains` for one machine under two domains. Next: HTMX for
+filters without reloading, editing the machines file from the browser, a Textual TUI.
 
 ## M3: wider coverage and packaging
 Done: a ready Grafana dashboard (grafana/oneglass.json, Grafana 12 and newer); a Dockerfile,
@@ -33,9 +34,6 @@ Plugin entry points so third parties can ship adapters. Contributor guide. Optio
 host-audit tool (for example Nöbet) as just another system.
 
 ## Known limits to address
-- One machine under two domains (`web-01.example.local` in Icinga, `web-01.example.net` in
-  NetBox) does not match by short name, because the full names disagree. Until there is a way to
-  map a whole domain, each such host needs an alias.
 - An IP the source does not know is no evidence either way. A record seen only through a NAT
   address therefore matches by name or not at all.
 - Docker's default bridge (172.17.0.0/16) is always ignored. A network that really uses it loses
