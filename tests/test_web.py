@@ -78,10 +78,10 @@ def test_the_overview() -> None:
     text = page("/")
     assert '<span class="n">8</span>machines' in text
     assert '<span class="n">5</span>errors' in text
-    assert '<span class="n">2</span>warnings' in text
+    assert '<span class="n">3</span>warnings' in text
     assert "wazuh-agent-active" in text
     assert "/findings?rule=wazuh-agent-active&amp;status=missing" in text
-    assert "2 records</a> in other systems" in text
+    assert "3 records</a> in other systems" in text
     assert "http-equiv" not in text  # nothing running: no reloading
 
 
@@ -124,13 +124,13 @@ def test_an_unknown_machine() -> None:
 def test_findings_and_their_filters() -> None:
     app = checked()[1]
     gaps = page("/findings", app)
-    assert "7 findings" in gaps  # gaps only, by default
+    assert "8 findings" in gaps  # gaps only, by default
     assert '<a href="/machine?id=netbox/vm%3A21">db-01.example.net</a>' in gaps
-    assert "23 findings" in page("/findings?ok=true", app)
+    assert "24 findings" in page("/findings?ok=true", app)
     unhealthy = page("/findings?status=unhealthy", app)
     assert "1 findings" in unhealthy
     assert "db-02.example.net" in unhealthy
-    assert "2 findings" in page("/findings?severity=warning", app)
+    assert "3 findings" in page("/findings?severity=warning", app)
     assert "1 findings" in page("/findings?rule=itop-ci-exists", app)
     assert "0 findings" in page("/findings?q=nothing-like-this", app)
 
@@ -143,6 +143,41 @@ def test_orphans() -> None:
     only = page("/orphans?q=old-build", app)
     assert "1 records" in only
     assert "staging-old" not in only
+
+
+def test_suggestions() -> None:
+    app = checked()[1]
+    text = page("/suggestions", app)
+    assert "<code>vault-01.corp.local</code> → <code>vault-01.example.net</code>" in text
+    assert "vault-01.corp.local: vault-01.example.net\n</pre>" in text
+    assert '<a href="/machine?id=netbox/vm%3A41">vault-01.example.net</a>' in text
+    assert 'Suggestions <span class="count">1</span></a>' in text  # in the menu, on every page
+    assert "1 suggestion</a> for the config" in page("/", app)
+
+
+def test_suggestions_are_linked_where_they_help() -> None:
+    app = checked()[1]
+    orphans = page("/orphans", app)
+    assert orphans.count("alias suggested</a>") == 1  # vault-01.corp.local, not the others
+    machine = page("/machine?id=netbox/vm:41", app)
+    assert "icinga has <code>vault-01.corp.local</code>" in machine
+    assert "Maybe under another name" not in page("/machine?id=netbox/vm:11", app)
+
+
+def test_no_suggestions() -> None:
+    app = checked(lambda: records([{"native_id": "1", "name": "web-01"}]))[1]
+    text = page("/suggestions", app)
+    assert "# No suggestions" in text
+    assert 'class="count"' not in text
+
+
+def test_suggestions_escape_odd_names() -> None:
+    source = [{"native_id": "1", "name": "web-01.example.net"}]
+    config = records(source)
+    config.systems["wazuh"].options["records"] = [{"native_id": "9", "name": "web-01.<b>x</b>"}]
+    text = page("/suggestions", checked(lambda: config)[1])
+    assert "<b>x</b>" not in text
+    assert "web-01.&lt;b&gt;x&lt;/b&gt;" in text
 
 
 def test_whatever_the_systems_report_is_escaped() -> None:

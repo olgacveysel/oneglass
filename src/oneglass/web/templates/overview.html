@@ -60,4 +60,7 @@
 {% if report.orphans %}
 <p><a href="{{ prefix }}/orphans">{{ report.orphans|length }} records</a> in other systems match no machine of the source.</p>
 {% endif %}
+{% if report.suggestions %}
+<p><a href="{{ prefix }}/suggestions">{{ report.suggestions|length }} {{ 'suggestion' if report.suggestions|length == 1 else 'suggestions' }}</a> for the config could tie more of them.</p>
+{% endif %}
 {% endblock %}

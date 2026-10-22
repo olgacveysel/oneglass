@@ -13,6 +13,7 @@ from .config import Config, ConfigError
 from .matching import LABELS, Match, Matcher
 from .models import Finding, Record, Severity, Status
 from .rules import applies, evaluate_rule
+from .suggest import Suggestion, suggest
 
 log = logging.getLogger(__name__)
 
@@ -57,6 +58,8 @@ class Report(BaseModel):
     findings: list[Finding]
     assets: list[Asset] = Field(default_factory=list)  # every source machine, in source order
     orphans: list[Sighting] = Field(default_factory=list)  # of the systems under orphans:
+    # aliases and domain mappings that would tie more records, for a person to review
+    suggestions: list[Suggestion] = Field(default_factory=list)
     # Why each unavailable system failed, for --debug. Never serialized.
     _exceptions: dict[str, Exception] = PrivateAttr(default_factory=dict)
 
@@ -118,6 +121,7 @@ def run(config: Config) -> Report:
         config.aliases,
         ignore_ips=config.matching.ignore_ips,
         short_names=config.matching.short_names == "auto",
+        domains=config.matching.domains,
     )
     names = {source.native_id: source.name for source in sources}
     _warn_about_machines_in_two_sources(matcher, names)
@@ -195,6 +199,7 @@ def run(config: Config) -> Report:
         findings=findings,
         assets=_assets(sources, results, names),
         orphans=orphans,
+        suggestions=suggest(sources, results, matcher),
     )
     report._exceptions.update(failed)
     return report

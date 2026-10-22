@@ -27,6 +27,7 @@ from ..config import Config
 from ..engine import Report, describe, why_empty
 from ..metrics import exposition, failed_run
 from ..models import Finding, Severity, Status
+from ..suggest import render
 from .checker import Checker
 
 HERE = Path(__file__).parent
@@ -245,6 +246,7 @@ def create_app(checker: Checker, *, url_prefix: str = "", background: bool = Tru
             findings=[f for f in report.findings if f.asset_id == asset_id],
             nowhere=[n for n in others if n not in seen and n not in report.exceptions],
             unreadable=[n for n in others if n in report.exceptions],
+            suggestions=[s for s in report.suggestions if asset_id in s.machines],
         )
 
     @app.get("/findings", response_class=HTMLResponse)
@@ -296,7 +298,30 @@ def create_app(checker: Checker, *, url_prefix: str = "", background: bool = Tru
             if (not system or o.system == system)
             and matches(q, o.record.name, *o.record.hostnames, *o.record.ips)
         ]
-        return page(request, "orphans.html", rows=rows, systems=config.orphans, system=system, q=q)
+        suggested = {r for s in report.suggestions for r in s.records}
+        return page(
+            request,
+            "orphans.html",
+            rows=rows,
+            systems=config.orphans,
+            system=system,
+            q=q,
+            suggested=suggested,
+        )
+
+    @app.get("/suggestions", response_class=HTMLResponse)
+    def suggestions(request: Request) -> HTMLResponse:
+        if (found := latest()) is None:
+            return page(request, "waiting.html")
+        report, _ = found
+        names = {a.record.native_id: a.record.name for a in report.assets}
+        return page(
+            request,
+            "suggestions.html",
+            suggestions=report.suggestions,
+            yaml=render(report.suggestions),
+            names=names,
+        )
 
     @app.post("/check")
     def check_now(request: Request) -> Response:

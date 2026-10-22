@@ -78,5 +78,10 @@
 {% endif %}
 
 {% if nowhere %}<p><strong>Not in:</strong> {{ nowhere|join(", ") }}.</p>{% endif %}
+{% if suggestions %}
+<p class="banner"><strong>Maybe under another name:</strong>
+{% for s in suggestions %}{{ s.systems|join(", ") }} {{ 'has' if s.systems|length == 1 else 'have' }} <code>{{ s.name }}</code>{% if not loop.last %}; {% endif %}{% endfor %}.
+<a href="{{ prefix }}/suggestions">See the suggestions</a></p>
+{% endif %}
 {% if unreadable %}<p><strong>Could not be read:</strong> {{ unreadable|join(", ") }}.</p>{% endif %}
 {% endblock %}

@@ -16,6 +16,7 @@
     <a href="{{ prefix }}/machines"{% if page in ("machines", "machine") %} aria-current="page"{% endif %}>Machines</a>
     <a href="{{ prefix }}/findings"{% if page == "findings" %} aria-current="page"{% endif %}>Findings</a>
     <a href="{{ prefix }}/orphans"{% if page == "orphans" %} aria-current="page"{% endif %}>Orphans</a>
+    <a href="{{ prefix }}/suggestions"{% if page == "suggestions" %} aria-current="page"{% endif %}>Suggestions{% if snap.report and snap.report.suggestions %} <span class="count">{{ snap.report.suggestions|length }}</span>{% endif %}</a>
   </nav>
   <div class="run">
     {% if snap.finished %}

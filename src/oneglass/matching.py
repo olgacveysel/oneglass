@@ -7,13 +7,14 @@ contradiction is AMBIGUOUS too ("conflicting evidence").
 
 Values that cannot tell machines apart (loopback IPs, placeholder UUIDs, an IP that several source
 machines share) are ignored, and an IP the source does not know is no evidence either way. Use
-`aliases` in the config to resolve odd names. Known limits: docs/ROADMAP.md.
+`aliases` in the config to resolve odd names, and `matching.domains` for a whole domain that
+stands for another. Known limits: docs/ROADMAP.md.
 """
 
 from __future__ import annotations
 
 import ipaddress
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
 from .models import Record
@@ -71,8 +72,20 @@ def informative_ip(ip: str, ignored: Sequence[IPNetwork]) -> bool:
     return not any(address in network for network in ignored)
 
 
+def map_domain(host: str, domains: Mapping[str, str]) -> str:
+    """The host in the domain matching.domains maps its own to, if any; the longest domain wins.
+    Whole labels only: example.local never matches badexample.local."""
+    for domain in sorted(domains, key=len, reverse=True):
+        if host.endswith("." + domain):
+            return host[: -len(domain)] + domains[domain]
+    return host
+
+
 def identity(
-    record: Record, aliases: dict[str, str], ignored: Sequence[IPNetwork] = IGNORED_NETWORKS
+    record: Record,
+    aliases: dict[str, str],
+    ignored: Sequence[IPNetwork] = IGNORED_NETWORKS,
+    domains: Mapping[str, str] | None = None,
 ) -> dict[str, set[str]]:
     """All the normalized identity values a record offers, grouped by kind, without the ones that
     cannot tell machines apart."""
@@ -81,7 +94,8 @@ def identity(
     for name in [record.name, *record.hostnames]:
         if not name.strip():
             continue
-        host = aliases.get(norm_host(name), norm_host(name))
+        # an alias names one host, so it wins over the mapping of its whole domain
+        host = aliases.get(norm_host(name)) or map_domain(norm_host(name), domains or {})
         if norm_ip(host):  # a name that is an address (Icinga hosts often are) is an IP
             ips.add(norm_ip(host))
         else:
@@ -114,13 +128,15 @@ class Matcher:
         aliases: dict[str, str] | None = None,
         ignore_ips: Sequence[IPNetwork] = (),
         short_names: bool = True,
+        domains: Mapping[str, str] | None = None,
     ) -> None:
         # aliases: {"PRODAPI007": "prod-api-07.example.net"} (odd name -> the name the source uses)
         self.aliases = {norm_host(k): norm_host(v) for k, v in (aliases or {}).items()}
         self.ignored = (*IGNORED_NETWORKS, *ignore_ips)
         self.short_names = short_names
+        self.domains = dict(domains or {})  # {"example.local": "example.net"}, normalized
         self._names = {source.native_id: source.name for source in sources}
-        self._identities = {s.native_id: identity(s, self.aliases, self.ignored) for s in sources}
+        self._identities = {s.native_id: self.identity(s) for s in sources}
         self._index: dict[str, dict[str, set[str]]] = {kind: {} for kind in KIND_ORDER}
         for source_id, ident in self._identities.items():
             for kind, values in ident.items():
@@ -144,8 +160,12 @@ class Matcher:
             for ident in self._identities.values():
                 ident[kind] -= self._shared[kind]
 
+    def identity(self, record: Record) -> dict[str, set[str]]:
+        """The record's identity values as this matcher sees them: aliases and domains applied."""
+        return identity(record, self.aliases, self.ignored, self.domains)
+
     def match(self, record: Record) -> Match:
-        ident = identity(record, self.aliases, self.ignored)
+        ident = self.identity(record)
         for kind in HARD_KINDS:
             ident[kind] -= self._shared[kind]
         found = {kind: self._lookup(kind, ident[kind]) for kind in KIND_ORDER}

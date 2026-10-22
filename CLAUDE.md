@@ -45,6 +45,7 @@ uv run mypy src tests            # strict, tests included
 uv run oneglass check --demo     # try it with built-in demo data
 uv run oneglass show wazuh --demo  # what one system returns, without rules or matching
 uv run oneglass serve --demo     # the web view on http://127.0.0.1:8080
+uv run oneglass suggest --demo   # aliases and domain mappings to copy into the config
 ```
 
 All four checks (pytest, ruff check, ruff format, mypy) must pass before any change is finished.
@@ -94,8 +95,9 @@ src/oneglass/
   config.py      Config, load_config(), the strict YAML loader, secret checks
   engine.py      run(): fetch, match, evaluate -> Report
   cli.py         Typer commands: check (exit codes: see above), show (one system's records),
-                 serve (the web view)
+                 serve (the web view), suggest (aliases to copy into the config)
   metrics.py     the report as Prometheus text format (check --format prometheus, /metrics)
+  suggest.py     aliases and domain mappings to propose (oneglass suggest, the web view)
   web/           oneglass serve: FastAPI + Jinja2, plain HTML, no JavaScript
     checker.py   Checker: a check every interval and on Check now, the latest Snapshot
     app.py       create_app(): the pages (overview, machines, machine, findings, orphans),
@@ -125,8 +127,11 @@ docs/ROADMAP.md  milestones
   contradicts it (another identifier pointing elsewhere, or a UUID/MAC both sides have but do not
   share), otherwise it is ambiguous with "conflicting evidence". Values that cannot tell machines
   apart (loopback, placeholders, anything several source machines share) are ignored. Config
-  `aliases` map odd names to the name the source uses; `matching` sets `short_names` and
-  `ignore_ips`.
+  `aliases` map odd names to the name the source uses; `matching` sets `short_names`,
+  `ignore_ips` and `domains` (a whole domain that stands for another; an alias wins over it).
+- **Suggestions** (`suggest.py`, `Report.suggestions`, `oneglass suggest`, the web view's
+  Suggestions page): aliases and domain mappings proposed from names only, for a person to copy
+  into the config. Never applied, never from an IP alone, none for conflicting evidence.
 - **Rule**: for every source asset where `applies_to` matches, the system in `require.system`
   must have a record whose state is in `require.state`. The default, `present`, accepts a record
   in any state; `state: up` asks for that state. `applies_to` keys are attributes, except `name`
