@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Suggestions{% endblock %}
+{% block content %}
+<h1>Suggestions</h1>
+<p>Aliases and domain mappings that would tie records Oneglass could not tie to a machine, found
+by name only. Oneglass applies none of them: read each one, and copy what is right into the
+config, into its sections of the same names. The next check uses it. <code>oneglass suggest</code>
+prints the same.</p>
+{% if suggestions %}
+<div class="scroll">
+<table>
+<thead><tr><th>Kind</th><th>Suggestion</th><th>Seen in</th><th>Why</th></tr></thead>
+<tbody>
+{% for s in suggestions %}
+<tr>
+  <td><span class="badge {{ 'ambiguous' if s.choice else 'orphan' }}">{{ 'choose one' if s.choice else s.kind }}</span></td>
+  <td class="nowrap"><code>{{ s.name }}</code> → <code>{{ s.to }}</code></td>
+  <td>{{ s.systems|join(", ") }}</td>
+  <td>{{ s.reason }}
+    {% for id in s.machines %}<div class="muted">machine: <a href="{{ prefix }}/machine?id={{ id|urlencode }}">{{ names.get(id, id) }}</a></div>{% endfor %}</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+<h2>To copy into the config</h2>
+{% endif %}
+<pre class="yaml">{{ yaml }}</pre>
+{% endblock %}

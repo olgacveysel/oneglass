@@ -51,6 +51,18 @@ def test_a_machine_under_another_domain_gets_an_alias() -> None:
     )
 
 
+def test_a_suggestion_names_the_machine_and_the_records() -> None:
+    local = [{"native_id": "1", "name": "web-01.example.local"}]
+    [alias] = run(config([WEB, DB], local, icinga=local)).suggestions
+    assert (alias.machines, alias.records) == (["netbox/vm:1"], ["icinga/1", "wazuh/1"])
+    wazuh = [*local, {"native_id": "2", "name": "db-01.example.local"}]
+    [domain] = run(config([WEB, DB], wazuh)).suggestions
+    assert (domain.machines, domain.records) == (
+        ["netbox/vm:1", "netbox/vm:2"],
+        ["wazuh/1", "wazuh/2"],
+    )
+
+
 def test_no_alias_when_the_machine_already_has_a_record() -> None:
     # then the other record is a stray, not this machine under another name
     wazuh = [

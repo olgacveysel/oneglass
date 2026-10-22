@@ -148,6 +148,27 @@ a.badge:hover { text-decoration: none; filter: brightness(0.95); }
 .badge.unavailable { background: var(--unavailable-bg); color: var(--unavailable); }
 .badge.na { background: var(--na-bg); color: var(--na); font-weight: normal; }
 
+nav .count {
+  display: inline-block;
+  min-width: 1.6em;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--orphan-bg);
+  color: var(--orphan);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+}
+code, pre { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 13px; }
+pre.yaml {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px 16px;
+  overflow-x: auto;
+  user-select: all;  /* one click selects it all, to copy */
+}
+
 .crumbs { margin: 0; font-size: 13px; }
 .facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 20px; margin: 0; }
 .facts dt { color: var(--muted); }

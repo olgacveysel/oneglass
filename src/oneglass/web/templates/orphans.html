@@ -19,7 +19,8 @@
 {% for o in rows %}
 <tr>
   <td>{{ o.system }}</td>
-  <td>{{ o.record.name }} <span class="muted">{{ o.record.native_id }}</span></td>
+  <td>{{ o.record.name }} <span class="muted">{{ o.record.native_id }}</span>
+    {% if (o.system ~ "/" ~ o.record.native_id) in suggested %}<a class="badge orphan" href="{{ prefix }}/suggestions">alias suggested</a>{% endif %}</td>
   <td>{{ o.record.state }}</td>
   <td>{{ o.record.ips|join(", ") }}</td>
   <td>{{ o.record.hostnames|join(", ") }}</td>

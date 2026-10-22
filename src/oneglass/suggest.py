@@ -16,9 +16,10 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Mapping
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from .matching import Matcher, norm_host
 from .models import Record
@@ -38,6 +39,17 @@ class Suggestion(BaseModel):
     systems: list[str]  # where the records are
     reason: str
     choice: str = ""  # suggestions with the same choice are alternatives: keep one
+    machines: list[str] = Field(default_factory=list)  # source machines it would tie records to
+    records: list[str] = Field(default_factory=list)  # those records, as system/native id
+
+
+@dataclass
+class _Tie:
+    """Records of other systems that one alias would tie to one source machine."""
+
+    source_id: str
+    systems: set[str] = field(default_factory=set)
+    records: set[str] = field(default_factory=set)
 
 
 def suggest(
@@ -50,7 +62,7 @@ def suggest(
         for short in ident["short"]:
             by_short.setdefault(short, set()).add(source_id)
 
-    found: dict[tuple[str, str], tuple[set[str], str]] = {}  # (name, to) -> (systems, source id)
+    found: dict[tuple[str, str], _Tie] = {}  # (name, to) -> what that alias would tie
     alternatives: list[Suggestion] = []
     for system, result in results.items():
         has_record = set(result.by_source)
@@ -63,8 +75,9 @@ def suggest(
             fits -= set(result.ambiguous_for)  # another record might be it already
             if len(fits) == 1:
                 [source_id] = fits
-                systems, _ = found.setdefault((key, _name(idents[source_id])), (set(), source_id))
-                systems.add(system)
+                tie = found.setdefault((key, _name(idents[source_id])), _Tie(source_id))
+                tie.systems.add(system)
+                tie.records.add(f"{system}/{record.native_id}")
         for match in result.ambiguous:
             if match.conflict or match.reason not in NAME_EVIDENCE:
                 continue
@@ -88,6 +101,8 @@ def suggest(
                     systems=[system],
                     reason=reason,
                     choice=choice,
+                    machines=[c],
+                    records=[f"{system}/{match.record.native_id}"],
                 )
                 for c in open_
             ]
@@ -98,11 +113,13 @@ def suggest(
             kind="alias",
             name=key,
             to=to,
-            systems=sorted(systems),
-            reason=f"same short name as {names[source_id]}, which {_and(sorted(systems))} "
-            f"{'has' if len(systems) == 1 else 'have'} no record of",
+            systems=sorted(tie.systems),
+            reason=f"same short name as {names[tie.source_id]}, which {_and(sorted(tie.systems))} "
+            f"{'has' if len(tie.systems) == 1 else 'have'} no record of",
+            machines=[tie.source_id],
+            records=sorted(tie.records),
         )
-        for (key, to), (systems, source_id) in sorted(found.items())
+        for (key, to), tie in sorted(found.items())
         if not any(_domain_pair(key, to) == (d.name, d.to) for d in domains)
     ]
     return domains + aliases + sorted(alternatives, key=lambda s: (s.choice, s.name, s.to))
@@ -138,28 +155,26 @@ def render(suggestions: list[Suggestion]) -> str:
     return "\n".join(lines) + "\n"
 
 
-def _domains(
-    found: Mapping[tuple[str, str], tuple[set[str], str]], matcher: Matcher
-) -> list[Suggestion]:
+def _domains(found: Mapping[tuple[str, str], _Tie], matcher: Matcher) -> list[Suggestion]:
     """A domain mapping where two or more aliases would map one domain to another."""
-    groups: dict[tuple[str, str], tuple[set[str], set[str]]] = {}
-    for (key, to), (systems, _) in found.items():
+    groups: dict[tuple[str, str], list[tuple[str, _Tie]]] = {}
+    for (key, to), tie in found.items():
         pair = _domain_pair(key, to)
         if pair and pair[0] not in matcher.domains:
-            hosts, where = groups.setdefault(pair, (set(), set()))
-            hosts.add(key.split(".")[0])
-            where |= systems
+            groups.setdefault(pair, []).append((key.split(".")[0], tie))
     return [
         Suggestion(
             kind="domain",
             name=old,
             to=new,
-            systems=sorted(where),
-            reason=f"{len(hosts)} hosts in {old} have the short name of a machine in {new}: "
-            + ", ".join(sorted(hosts)),
+            systems=sorted({s for _, tie in ties for s in tie.systems}),
+            reason=f"{len(ties)} hosts in {old} have the short name of a machine in {new}: "
+            + ", ".join(sorted(host for host, _ in ties)),
+            machines=sorted({tie.source_id for _, tie in ties}),
+            records=sorted({r for _, tie in ties for r in tie.records}),
         )
-        for (old, new), (hosts, where) in sorted(groups.items())
-        if len(hosts) > 1
+        for (old, new), ties in sorted(groups.items())
+        if len(ties) > 1
     ]
 
 
