@@ -216,6 +216,16 @@ def test_ignore_ips_from_the_config_reaches_matching() -> None:
     }
 
 
+def test_domains_from_the_config_reach_matching() -> None:
+    source = [{"native_id": "vm:1", "name": "web-01.example.net"}]
+    target = [{"native_id": "1", "name": "web-01.example.local"}]
+    [missing] = run(records_config(source, target)).findings
+    assert missing.status is Status.MISSING
+    mapped = records_config(source, target, matching={"domains": {"example.local": "example.net"}})
+    [found] = run(mapped).findings
+    assert (found.status, found.matched_by) == (Status.OK, "fqdn")
+
+
 def test_conflicting_evidence_is_reported_as_ambiguous() -> None:
     source = [
         {"native_id": "vm:1", "name": "web-01.example.net", "ips": ["10.0.0.5"]},

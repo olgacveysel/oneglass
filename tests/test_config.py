@@ -182,6 +182,30 @@ def test_ignore_ips_must_be_networks(write_config: WriteConfig) -> None:
     assert "10.0.0.0/33" not in str(info.value)
 
 
+def test_domain_mappings_are_normalized(write_config: WriteConfig) -> None:
+    text = BASE + "matching: {domains: {Example.LOCAL.: .example.net, corp: corp.example.net}}\n"
+    config = load_config(write_config(text))
+    assert config.matching.domains == {"example.local": "example.net", "corp": "corp.example.net"}
+
+
+@pytest.mark.parametrize(
+    ("domains", "problem"),
+    [
+        ("{'exa mple.local': example.net}", "every key and value must be a domain name"),
+        ("{example.local: ''}", "every key and value must be a domain name"),
+        ("{'*.local': example.net}", "every key and value must be a domain name"),
+        ("{example.net: Example.NET}", "a domain is mapped to itself"),
+        ("{a.local: b.local, b.local: example.net}", "map each one straight to the last"),
+    ],
+)
+def test_domain_mappings_must_make_sense(
+    domains: str, problem: str, write_config: WriteConfig
+) -> None:
+    with pytest.raises(ConfigError, match=r"matching\.domains: ") as info:
+        load_config(write_config(BASE + f"matching: {{domains: {domains}}}\n"))
+    assert problem in str(info.value)
+
+
 @pytest.mark.parametrize(
     ("text", "value"),
     [

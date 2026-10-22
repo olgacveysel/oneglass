@@ -215,3 +215,42 @@ def test_unknown_record_has_no_match() -> None:
     match = Matcher([rec("nb", "1", "web-01.example.net")]).match(rec("x", "a", "stranger"))
     assert match.source_id is None
     assert match.candidates == []
+
+
+def test_a_domain_mapping_matches_one_machine_under_two_domains() -> None:
+    sources = [rec("nb", "1", "web-01.example.net")]
+    record = rec("icinga", "a", "web-01.example.local")
+    assert Matcher(sources).match(record).source_id is None  # the full names disagree
+    match = Matcher(sources, domains={"example.local": "example.net"}).match(record)
+    assert (match.source_id, match.reason) == ("1", "fqdn")
+
+
+def test_a_domain_mapping_takes_whole_labels_only() -> None:
+    sources = [rec("nb", "1", "web-01.example.net")]
+    matcher = Matcher(sources, domains={"example.local": "example.net"}, short_names=False)
+    assert matcher.match(rec("icinga", "a", "web-01.badexample.local")).source_id is None
+
+
+def test_the_longest_mapped_domain_wins() -> None:
+    sources = [rec("nb", "1", "db-01.prod.example.net"), rec("nb", "2", "db-01.example.net")]
+    domains = {"local": "example.net", "prod.local": "prod.example.net"}
+    assert Matcher(sources, domains=domains).match(rec("x", "a", "db-01.prod.local")).source_id == (
+        "1"
+    )
+
+
+def test_an_alias_for_one_host_wins_over_the_domain_mapping() -> None:
+    sources = [rec("nb", "1", "web-01.example.net"), rec("nb", "2", "legacy-web.example.net")]
+    matcher = Matcher(
+        sources,
+        aliases={"web-01.example.local": "legacy-web.example.net"},
+        domains={"example.local": "example.net"},
+    )
+    assert matcher.match(rec("icinga", "a", "web-01.example.local")).source_id == "2"
+    assert matcher.match(rec("icinga", "b", "web-01.example.net")).source_id == "1"
+
+
+def test_source_names_are_mapped_too() -> None:
+    sources = [rec("nb", "1", "web-01.example.local")]
+    matcher = Matcher(sources, domains={"example.local": "example.net"})
+    assert matcher.match(rec("icinga", "a", "web-01.example.net")).source_id == "1"

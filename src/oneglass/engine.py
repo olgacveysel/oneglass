@@ -118,6 +118,7 @@ def run(config: Config) -> Report:
         config.aliases,
         ignore_ips=config.matching.ignore_ips,
         short_names=config.matching.short_names == "auto",
+        domains=config.matching.domains,
     )
     names = {source.native_id: source.name for source in sources}
     _warn_about_machines_in_two_sources(matcher, names)

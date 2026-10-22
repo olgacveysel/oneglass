@@ -14,12 +14,14 @@ from pydantic import (
     Field,
     IPvAnyNetwork,
     ValidationError,
+    field_validator,
     model_validator,
 )
 
 from .rules import Rule
 
 RESERVED_RULE_IDS = {"orphan", "unavailable", "ambiguous"}  # ids of findings the engine makes
+DOMAIN = re.compile(r"[a-z0-9_-]+(\.[a-z0-9_-]+)*")
 
 # Keys that hold a secret. Keys ending in _env or _file only say where a secret is, which is fine.
 SECRET_KEYS = {
@@ -38,6 +40,10 @@ REFERENCE_SUFFIXES = ("_env", "_file")
 
 class ConfigError(Exception):
     pass
+
+
+def norm_domain(name: str) -> str:
+    return name.strip().strip(".").lower()
 
 
 def looks_secret(key: str) -> bool:
@@ -90,6 +96,25 @@ class MatchingConfig(BaseModel):
     # Networks whose addresses tell machines apart for nothing (NAT pools, VIP ranges). Added to
     # the built-in list: loopback, link-local, multicast and Docker's default bridge 172.17.0.0/16.
     ignore_ips: list[IPvAnyNetwork] = Field(default_factory=list)
+    # A domain that stands for another in every system, e.g. {example.local: example.net} when
+    # Icinga says web-01.example.local and the platforms web-01.example.net. Whole labels only;
+    # an alias for a single host wins over it.
+    domains: dict[str, str] = Field(default_factory=dict)
+
+    @field_validator("domains")
+    @classmethod
+    def _domains(cls, domains: dict[str, str]) -> dict[str, str]:
+        clean = {norm_domain(key): norm_domain(value) for key, value in domains.items()}
+        # the messages name no domain: like every config error, they never repeat a value
+        if not all(DOMAIN.fullmatch(name) for pair in clean.items() for name in pair):
+            raise ValueError("every key and value must be a domain name, e.g. example.local")
+        if any(key == value for key, value in clean.items()):
+            raise ValueError("a domain is mapped to itself")
+        if any(value in clean for value in clean.values()):
+            raise ValueError(
+                "a domain is mapped to one that is mapped again; map each one straight to the last"
+            )
+        return clean
 
 
 class Config(BaseModel):
