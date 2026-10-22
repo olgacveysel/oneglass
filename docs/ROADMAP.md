@@ -21,7 +21,15 @@ a machines table with a column per rule, a page per machine, findings and orphan
 a check every 15 minutes and Check now, `/metrics` for Prometheus; deployment notes in
 docs/deploy.md. Also done: suggestions for aliases and domain mappings (`oneglass suggest`, a
 Suggestions page), and `matching.domains` for one machine under two domains. Next: HTMX for
-filters without reloading, editing the machines file from the browser, a Textual TUI.
+filters without reloading. Dropped: editing the machines file from the browser (the web view
+stays read-only, and the file is reviewed in git) and a Textual TUI (the web view and
+`oneglass show` cover it).
+
+## Next steps, in order
+1. The first run on the real systems (accounts and secrets first; Harvester once its token is
+   there); fix what it finds.
+2. The GitHub repository and CI: the workflow has never run, since there is no repository yet.
+3. Whatever the live run shows matters most: HTMX, NetBox, another system.
 
 ## M3: wider coverage and packaging
 Done: a ready Grafana dashboard (grafana/oneglass.json, Grafana 12 and newer); a Dockerfile,
