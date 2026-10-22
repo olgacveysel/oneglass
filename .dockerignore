@@ -1,0 +1,21 @@
+# The image needs pyproject.toml, uv.lock, README.md (the package's readme) and src/ only.
+.git
+.github
+.claude
+.venv
+.env
+*.local.yaml
+**/__pycache__
+.pytest_cache
+.mypy_cache
+.ruff_cache
+dist
+tests
+docs
+docker
+grafana
+assets
+oneglass-assets
+compose.yaml
+Dockerfile
+.dockerignore

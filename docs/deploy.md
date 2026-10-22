@@ -86,6 +86,46 @@ quick look. Errors go to stderr: a check that failed, a system that could not be
    journalctl -u oneglass -f
    ```
 
+## Docker
+
+The image runs `oneglass serve` as a non-root user (uid 999), with only the locked
+dependencies. There is no published image yet; build it from the repository:
+
+```bash
+docker build -t oneglass:0.0.1 .
+```
+
+It reads `/etc/oneglass/oneglass.yaml`. Mount the folder with the config, the machines file
+and the secrets read-only; relative paths in the config are relative to the config file, so
+they work the same in the container. The container user reads the files through a group: create
+one on the host (`sudo groupadd --system oneglass`), give it the files (`sudo chgrp -R oneglass
+/etc/oneglass`, folders 0750, files 0640), and add its number to the container:
+
+```yaml
+services:
+  oneglass:
+    image: oneglass:0.0.1
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8080"     # for the reverse proxy and Prometheus on this machine
+    volumes:
+      - /etc/oneglass:/etc/oneglass:ro
+    group_add:
+      - "998"                     # the oneglass group's number: getent group oneglass
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+```
+
+Inside the container it has to listen on every address to be reachable at all, so it warns
+that it has no login; publish the port on 127.0.0.1 as above, and keep it 8080 inside the
+container, where the image's health check looks. To try the image with your config without
+Compose: `docker run --rm -v /etc/oneglass:/etc/oneglass:ro --group-add 998 oneglass:0.0.1
+show hcloud --config /etc/oneglass/oneglass.yaml`.
+
 ## A reverse proxy with a login
 
 nginx with TLS and basic auth (`htpasswd` comes with `apache2-utils` or `httpd-tools`):

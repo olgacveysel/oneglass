@@ -1,0 +1,67 @@
+# Oneglass, Prometheus and Grafana on the demo data, with no real systems:
+#
+#   docker compose up --build
+#
+# Then open http://127.0.0.1:3000 for the Grafana dashboard and http://127.0.0.1:8080 for the
+# web view. Everything listens on this machine only. A port already taken: ONEGLASS_PORT,
+# PROMETHEUS_PORT or GRAFANA_PORT, e.g. ONEGLASS_PORT=18080 docker compose up --build. Ctrl+C
+# stops it; `docker compose down -v` also removes the history Prometheus kept. For real use, see
+# docs/deploy.md.
+name: oneglass-demo
+
+services:
+  oneglass:
+    build: .
+    # Inside its container it must listen on every address to be reachable at all, so it warns
+    # that it has no login; the port is published on 127.0.0.1 only
+    command: ["serve", "--demo", "--host", "0.0.0.0"]
+    ports:
+      - "127.0.0.1:${ONEGLASS_PORT:-8080}:8080"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+
+  prometheus:
+    image: prom/prometheus:v3.13.5
+    volumes:
+      - ./docker/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
+    depends_on:
+      oneglass:
+        condition: service_healthy
+
+  grafana:
+    image: grafana/grafana:12.4.13
+    environment:
+      # Read-only and without a login: the dashboard comes from provisioning
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_AUTH_BASIC_ENABLED: "false"
+      # Nothing fetched from or sent to grafana.com
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_ANALYTICS_FEEDBACK_LINKS_ENABLED: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/oneglass/oneglass.json
+    volumes:
+      - ./docker/grafana-datasource.yaml:/etc/grafana/provisioning/datasources/oneglass.yaml:ro
+      # the same provisioning file as for a Grafana of your own
+      - ./grafana/provisioning.yaml:/etc/grafana/provisioning/dashboards/oneglass.yaml:ro
+      - ./grafana/oneglass.json:/var/lib/grafana/dashboards/oneglass/oneglass.json:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
+    depends_on:
+      - prometheus
+
+volumes:
+  prometheus-data:
+  grafana-data:

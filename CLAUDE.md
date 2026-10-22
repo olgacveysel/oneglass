@@ -109,6 +109,8 @@ src/oneglass/
 tests/           pytest; mirror the module names
 grafana/         the dashboard (classic JSON, schemaVersion 41) and a provisioning example;
                  tests/test_grafana.py keeps its queries on metrics.HELP
+Dockerfile       the image (uv, locked deps only, non-root); compose.yaml: the demo with
+                 Prometheus and Grafana, its configs in docker/; tests/test_docker.py
 docs/ROADMAP.md  milestones
 ```
 

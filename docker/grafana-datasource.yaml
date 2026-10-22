@@ -1,0 +1,10 @@
+# Grafana's data source for the Compose demo: the Prometheus next to it.
+apiVersion: 1
+datasources:
+  - name: Prometheus
+    type: prometheus
+    uid: oneglass-prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true
+    editable: false
