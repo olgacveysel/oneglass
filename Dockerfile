@@ -3,7 +3,7 @@
 # compose.yaml runs it on the demo data; docs/deploy.md shows it with a real config.
 
 FROM python:3.12.15-slim-trixie AS builder
-COPY --from=ghcr.io/astral-sh/uv:0.13.1 /uv /uvx /bin/
+COPY --from=ghcr.io/astral-sh/uv:0.13.5 /uv /uvx /bin/
 # The image's own Python in both stages. Bytecode now, so the running container writes nothing.
 ENV UV_PYTHON_DOWNLOADS=0 UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy
 WORKDIR /app
