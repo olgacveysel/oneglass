@@ -1,0 +1,8 @@
+# Prometheus for the Compose demo: scrapes the web view's /metrics.
+global:
+  scrape_interval: 15s
+
+scrape_configs:
+  - job_name: oneglass
+    static_configs:
+      - targets: ["oneglass:8080"]
