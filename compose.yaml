@@ -3,8 +3,10 @@
 #   docker compose up --build
 #
 # Then open http://127.0.0.1:3000 for the Grafana dashboard and http://127.0.0.1:8080 for the
-# web view. Everything listens on this machine only. Ctrl+C stops it; `docker compose down -v`
-# also removes the history Prometheus kept. For real use, see docs/deploy.md.
+# web view. Everything listens on this machine only. A port already taken: ONEGLASS_PORT,
+# PROMETHEUS_PORT or GRAFANA_PORT, e.g. ONEGLASS_PORT=18080 docker compose up --build. Ctrl+C
+# stops it; `docker compose down -v` also removes the history Prometheus kept. For real use, see
+# docs/deploy.md.
 name: oneglass-demo
 
 services:
@@ -14,7 +16,7 @@ services:
     # that it has no login; the port is published on 127.0.0.1 only
     command: ["serve", "--demo", "--host", "0.0.0.0"]
     ports:
-      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:${ONEGLASS_PORT:-8080}:8080"
     read_only: true
     tmpfs:
       - /tmp
@@ -28,7 +30,7 @@ services:
       - ./docker/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus-data:/prometheus
     ports:
-      - "127.0.0.1:9090:9090"
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
     depends_on:
       oneglass:
         condition: service_healthy
@@ -56,7 +58,7 @@ services:
       - ./grafana/oneglass.json:/var/lib/grafana/dashboards/oneglass/oneglass.json:ro
       - grafana-data:/var/lib/grafana
     ports:
-      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
     depends_on:
       - prometheus
 
