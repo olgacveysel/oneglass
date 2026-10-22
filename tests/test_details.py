@@ -137,6 +137,7 @@ def test_json_has_the_details() -> None:
     assert {o["record"]["name"] for o in data["orphans"]} == {
         "old-build-box",
         "staging-old.example.net",
+        "vault-01.corp.local",
     }
     assert {f["asset_id"] for f in data["findings"] if f["status"] == "ok"} <= {
         a["record"]["native_id"] for a in data["assets"]

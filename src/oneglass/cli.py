@@ -25,6 +25,7 @@ from .config import Config, ConfigError, load_config
 from .engine import Report, RunError, build_adapter, describe, run, why_empty
 from .metrics import exposition, failed_run
 from .models import Finding, Record, Severity, Status
+from .suggest import render
 
 app = typer.Typer(
     help="Oneglass: one view of what's covered, and what's missing.",
@@ -147,6 +148,26 @@ def show(
             "an empty list."
         )
     Console().print(summary)
+
+
+@app.command("suggest")
+def suggest_command(
+    config: Annotated[
+        Path | None, typer.Option("--config", "-c", help="Config file (YAML).")
+    ] = None,
+    demo: Annotated[bool, typer.Option("--demo", help="Use built-in demo data.")] = False,
+    debug: Annotated[bool, typer.Option("--debug", help="Show full tracebacks of errors.")] = False,
+) -> None:
+    """Suggest aliases and domain mappings for records no machine matched, as YAML to copy into
+    the config. Nothing is changed; read each suggestion first."""
+    cfg = _config(config, demo, debug)
+    report = _run(cfg, debug)
+    if not report.complete:
+        typer.echo(
+            f"warning: could not read {', '.join(report.exceptions)}; no suggestions for them",
+            err=True,
+        )
+    typer.echo(render(report.suggestions), nl=False)
 
 
 @app.command()

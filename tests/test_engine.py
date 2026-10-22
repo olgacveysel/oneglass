@@ -31,6 +31,8 @@ def test_demo_finds_exactly_the_planted_gaps() -> None:
         ("itop-ci-exists", "db-02.example.net", "missing"),
         ("orphan", "old-build-box", "orphan"),
         ("orphan", "staging-old.example.net", "orphan"),
+        # vault-01 under its old name: oneglass suggest proposes the alias
+        ("orphan", "vault-01.corp.local", "orphan"),
     }
 
 
@@ -54,7 +56,7 @@ def test_orphans_are_warnings_and_other_gaps_are_errors() -> None:
         (Status.ORPHAN, Severity.WARNING),
     }
     assert len(report.failing(Severity.ERROR)) == 5
-    assert len(report.failing(Severity.WARNING)) == 7
+    assert len(report.failing(Severity.WARNING)) == 8
 
 
 def test_example_yaml_behaves_like_demo() -> None:
@@ -110,6 +112,7 @@ def test_unavailable_system_is_one_finding_and_the_rest_still_runs() -> None:
         ("icinga-host", "vault-01.example.net", "missing"),
         ("icinga-host", "db-01.example.net", "ambiguous"),
         ("orphan", "staging-old.example.net", "orphan"),
+        ("orphan", "vault-01.corp.local", "orphan"),
     }
     [down] = [f for f in report.findings if f.status is Status.UNAVAILABLE]
     assert down.system == "wazuh"
@@ -392,7 +395,7 @@ def test_why_empty_names_every_source() -> None:
 def test_cli_demo_exits_1_when_gaps_exist() -> None:
     result = CliRunner().invoke(app, ["check", "--demo"])
     assert result.exit_code == 1
-    assert "7 gaps" in result.output
+    assert "8 gaps" in result.output
 
 
 def test_cli_json_is_valid() -> None:

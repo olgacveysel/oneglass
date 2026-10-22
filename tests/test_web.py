@@ -78,10 +78,10 @@ def test_the_overview() -> None:
     text = page("/")
     assert '<span class="n">8</span>machines' in text
     assert '<span class="n">5</span>errors' in text
-    assert '<span class="n">2</span>warnings' in text
+    assert '<span class="n">3</span>warnings' in text
     assert "wazuh-agent-active" in text
     assert "/findings?rule=wazuh-agent-active&amp;status=missing" in text
-    assert "2 records</a> in other systems" in text
+    assert "3 records</a> in other systems" in text
     assert "http-equiv" not in text  # nothing running: no reloading
 
 
@@ -124,13 +124,13 @@ def test_an_unknown_machine() -> None:
 def test_findings_and_their_filters() -> None:
     app = checked()[1]
     gaps = page("/findings", app)
-    assert "7 findings" in gaps  # gaps only, by default
+    assert "8 findings" in gaps  # gaps only, by default
     assert '<a href="/machine?id=netbox/vm%3A21">db-01.example.net</a>' in gaps
-    assert "23 findings" in page("/findings?ok=true", app)
+    assert "24 findings" in page("/findings?ok=true", app)
     unhealthy = page("/findings?status=unhealthy", app)
     assert "1 findings" in unhealthy
     assert "db-02.example.net" in unhealthy
-    assert "2 findings" in page("/findings?severity=warning", app)
+    assert "3 findings" in page("/findings?severity=warning", app)
     assert "1 findings" in page("/findings?rule=itop-ci-exists", app)
     assert "0 findings" in page("/findings?q=nothing-like-this", app)
 

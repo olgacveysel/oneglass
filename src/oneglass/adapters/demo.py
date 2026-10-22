@@ -82,8 +82,9 @@ class DemoWazuh(Adapter):
 
 @register("demo-icinga")
 class DemoIcinga(Adapter):
-    """Stands in for Icinga2. Gaps: vault-01 is not monitored, staging-old is unknown, and db-01's
-    address was copied from web-01, so its name and its IP point at different machines."""
+    """Stands in for Icinga2. Gaps: vault-01 is monitored only under its old internal name
+    vault-01.corp.local (Oneglass suggests the alias), staging-old is unknown, and db-01's address
+    was copied from web-01, so its name and its IP point at different machines."""
 
     ADDRESSES = {"db-01": f"192.0.2.{HOSTS['web-01']}"}
 
@@ -105,6 +106,9 @@ class DemoIcinga(Adapter):
                 name=f"staging-old.{DOMAIN}",
                 ips=["192.0.2.201"],
             )
+        )
+        records.append(
+            Record(system=self.name, native_id="vault-01.corp.local", name="vault-01.corp.local")
         )
         return records
 
