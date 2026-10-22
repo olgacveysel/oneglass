@@ -42,6 +42,16 @@ Orphans are warnings and only fail the run with `--fail-on warning`. `--format j
 for scripts: every finding, and every machine with the records each system tied to it (and how:
 UUID, MAC, name, IP), or that could be it.
 
+**With Docker**, the demo comes with Prometheus and Grafana and the dashboard ready:
+
+```bash
+docker compose up --build
+```
+
+Then open http://127.0.0.1:3000 for Grafana and http://127.0.0.1:8080 for the web view.
+Everything listens on this machine only; `docker compose down -v` removes it again, history
+included. [docs/deploy.md](docs/deploy.md#docker) shows the image with a real config.
+
 ## Web view
 
 ```bash
