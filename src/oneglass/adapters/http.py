@@ -151,9 +151,11 @@ class Api:
         scheme: str = "Bearer",
         basic: tuple[str, SecretStr] | None = None,
         token_header: str | None = None,
+        hints: Mapping[int, str] | None = None,
     ) -> None:
         """scheme: how the token goes in Authorization (Bearer, Token). token_header: a header
-        of its own for the token instead, without scheme (iTop: Auth-Token)."""
+        of its own for the token instead, without scheme (iTop: Auth-Token). hints: what to
+        check on a 401 or 403, when the system can say it better than the general words."""
         self.system = system
         self.timeout = options.timeout
         self._base = str(httpx.URL(options.url).copy_with(query=None, fragment=None))
@@ -173,6 +175,7 @@ class Api:
                 401: "check the username and password",
                 403: "check what the user may read",
             }
+        self._hints.update(hints or {})
         if httpx.URL(options.url).scheme == "http" and (token is not None or basic is not None):
             secret = "password" if basic is not None else "token"
             log.warning("%s: url is http://, so the %s travels unencrypted", system, secret)
@@ -209,9 +212,16 @@ class Api:
         that means "nothing there"), return the answer instead of raising: JSON, or None."""
         return self._request("GET", path, accept, params=params)
 
-    def post(self, path: str, *, json: Any = None, data: Mapping[str, Any] | None = None) -> Any:
+    def post(
+        self,
+        path: str,
+        *,
+        json: Any = None,
+        data: Mapping[str, Any] | None = None,
+        params: Mapping[str, Any] | None = None,
+    ) -> Any:
         """POST, for APIs that read through POST only. Never use it to change anything."""
-        return self._request("POST", path, (), json=json, data=data)
+        return self._request("POST", path, (), json=json, data=data, params=params)
 
     def follow_next(
         self,

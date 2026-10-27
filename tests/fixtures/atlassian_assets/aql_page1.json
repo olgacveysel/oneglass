@@ -1,0 +1,44 @@
+{
+  "startAt": 0,
+  "maxResults": 2,
+  "isLast": "false",
+  "values": [
+    {
+      "workspaceId": "1060ba0e-178b-4e0e-90a1-3edb02cccb5f",
+      "globalId": "1060ba0e-178b-4e0e-90a1-3edb02cccb5f:101",
+      "id": "101",
+      "label": "web-01.example.net",
+      "objectKey": "ITAM-101",
+      "objectType": {"id": "23", "name": "Virtual Machine", "objectSchemaId": "6"},
+      "attributes": [
+        {"objectTypeAttributeId": "134", "objectAttributeValues": [{"value": "web-01.example.net", "displayValue": "web-01.example.net"}]},
+        {"objectTypeAttributeId": "135", "objectAttributeValues": [{"value": "ITAM-101", "displayValue": "ITAM-101"}]},
+        {"objectTypeAttributeId": "140", "objectAttributeValues": [{"value": "web-01.example.net", "displayValue": "web-01.example.net"}]},
+        {"objectTypeAttributeId": "141", "objectAttributeValues": [{"value": "192.0.2.11", "displayValue": "192.0.2.11"}, {"value": "2001:db8::11", "displayValue": "2001:db8::11"}]},
+        {"objectTypeAttributeId": "142", "objectAttributeValues": [{"value": "52:54:00:00:00:0b", "displayValue": "52:54:00:00:00:0b"}]},
+        {"objectTypeAttributeId": "143", "objectAttributeValues": [{"displayValue": "In Use", "status": {"id": "1", "name": "In Use", "category": 1}}]}
+      ]
+    },
+    {
+      "workspaceId": "1060ba0e-178b-4e0e-90a1-3edb02cccb5f",
+      "globalId": "1060ba0e-178b-4e0e-90a1-3edb02cccb5f:102",
+      "id": "102",
+      "label": "db-01",
+      "objectKey": "ITAM-102",
+      "objectType": {"id": "24", "name": "Server", "objectSchemaId": "6"},
+      "attributes": [
+        {"objectTypeAttributeId": "134", "objectAttributeValues": [{"value": "db-01", "displayValue": "db-01"}]},
+        {"objectTypeAttributeId": "141", "objectAttributeValues": [{"value": "192.0.2.21", "displayValue": "192.0.2.21"}]},
+        {"objectTypeAttributeId": "143", "objectAttributeValues": [{"displayValue": "Retired", "status": {"id": "3", "name": "Retired", "category": 2}}]}
+      ]
+    }
+  ],
+  "objectTypeAttributes": [
+    {"id": "134", "name": "Name", "label": true, "type": 0, "defaultType": {"id": 0, "name": "Text"}},
+    {"id": "135", "name": "Key", "label": false, "type": 0, "defaultType": {"id": 0, "name": "Text"}},
+    {"id": "140", "name": "Hostname", "label": false, "type": 0, "defaultType": {"id": 0, "name": "Text"}},
+    {"id": "141", "name": "IP Address", "label": false, "type": 0, "defaultType": {"id": 11, "name": "IP Address"}},
+    {"id": "142", "name": "MAC Address", "label": false, "type": 0, "defaultType": {"id": 0, "name": "Text"}},
+    {"id": "143", "name": "Status", "label": false, "type": 7}
+  ]
+}
