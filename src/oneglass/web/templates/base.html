@@ -3,7 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-{% if snap.running or (snap.report is none and not snap.error) %}<meta http-equiv="refresh" content="5">{% endif %}
+{% set waiting = snap.running or (snap.report is none and not snap.error) %}
+{% if waiting %}<noscript><meta http-equiv="refresh" content="5"></noscript>{% endif %}
+{# htmx: no eval, no injected styles (the CSP allows neither), no page copies in browser storage #}
+<meta name="htmx-config" content='{"allowEval": false, "allowScriptTags": false, "includeIndicatorStyles": false, "historyCacheSize": 0}'>
+<script src="{{ prefix }}/static/htmx.min.js" defer></script>
 <title>{% block title %}{% endblock %} · Oneglass</title>
 <link rel="icon" href="{{ prefix }}/static/oneglass-favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="{{ prefix }}/static/style.css">
@@ -31,8 +35,9 @@
 <p class="banner">A check is running, or one ended less than a minute ago. Try again shortly.</p>
 {% endif %}
 {% if snap.running %}
-<p class="banner">A check is running. This page reloads every 5 seconds until it is done.</p>
+<p class="banner">A check is running. This page reloads when it is done.</p>
 {% endif %}
+{% if waiting %}<div hx-get="{{ prefix }}/status" hx-trigger="every 3s" hx-swap="none"></div>{% endif %}
 {% if snap.error %}
 <div class="banner error">
   <strong>The latest check failed</strong> <span title="{{ snap.failed_at|clock }}">{{ snap.failed_at|ago }}</span>:

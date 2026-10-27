@@ -2,7 +2,7 @@
 {% block title %}Machines{% endblock %}
 {% block content %}
 <h1>Machines</h1>
-<form class="filters" method="get" action="{{ prefix }}/machines">
+<form class="filters" method="get" action="{{ prefix }}/machines" hx-get="{{ prefix }}/machines" hx-target="#results" hx-swap="outerHTML" hx-push-url="true" hx-trigger="input delay:300ms, change, submit">
   <input type="search" name="q" value="{{ q }}" placeholder="Name or IP" aria-label="Name or IP">
   <select name="source" aria-label="Source">
     <option value="">Every source</option>
@@ -11,6 +11,7 @@
   <label><input type="checkbox" name="gaps" value="true"{% if gaps %} checked{% endif %}> Only machines with gaps</label>
   <button type="submit">Filter</button>
 </form>
+{% block results %}<div id="results">
 <p class="muted">{{ rows|length }} of {{ total }} machines. Point at a cell for the details; – means the rule does not apply, ? that the system could not be read.</p>
 <div class="scroll">
 <table class="matrix">
@@ -32,4 +33,5 @@
 </tbody>
 </table>
 </div>
+</div>{% endblock %}
 {% endblock %}

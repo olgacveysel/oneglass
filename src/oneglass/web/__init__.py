@@ -1,5 +1,5 @@
-"""The web view: oneglass serve. Plain HTML pages rendered on the server, no JavaScript, with a
-check in the background every few minutes and a Check now button."""
+"""The web view: oneglass serve. HTML pages rendered on the server (htmx only spares reloads),
+with a check in the background every few minutes and a Check now button."""
 
 from .app import create_app
 from .checker import Checker, Snapshot

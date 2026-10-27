@@ -1,6 +1,7 @@
 """The web view: pages, filters, Check now, failed checks, escaping, and oneglass serve."""
 
 import asyncio
+import re
 import threading
 import time
 from collections.abc import Callable
@@ -178,6 +179,79 @@ def test_suggestions_escape_odd_names() -> None:
     text = page("/suggestions", checked(lambda: config)[1])
     assert "<b>x</b>" not in text
     assert "web-01.&lt;b&gt;x&lt;/b&gt;" in text
+
+
+HTMX = {"HX-Request": "true"}
+
+
+def test_htmx_gets_only_the_results_of_a_filter() -> None:
+    app = checked()[1]
+    for path, count in [
+        ("/machines?gaps=true", "4 of 8 machines"),
+        ("/findings?status=unhealthy", "1 findings"),
+        ("/orphans?q=old-build", "1 records"),
+    ]:
+        response = call(app, "GET", path, headers=HTMX)
+        assert response.status_code == 200
+        assert response.text.startswith('<div id="results">'), path
+        assert count in response.text
+        assert "<html" not in response.text and "<form" not in response.text
+        assert response.headers["vary"] == "HX-Request"
+
+
+def test_a_reload_or_the_back_button_gets_the_whole_page() -> None:
+    app = checked()[1]
+    assert "<html" in call(app, "GET", "/machines?gaps=true").text
+    restore = {**HTMX, "HX-History-Restore-Request": "true"}
+    assert "<html" in call(app, "GET", "/machines?gaps=true", headers=restore).text
+    # pages without a results block are always whole
+    assert "<html" in call(app, "GET", "/", headers=HTMX).text
+
+
+def test_filters_work_with_and_without_javascript() -> None:
+    text = page("/findings")
+    assert '<form class="filters" method="get" action="/findings" hx-get="/findings"' in text
+    assert '<button type="submit">Filter</button>' in text
+
+
+def test_htmx_is_vendored_and_runs_without_eval_or_inline_code() -> None:
+    import hashlib
+    from pathlib import Path
+
+    import oneglass.web
+
+    static = Path(oneglass.web.__file__).parent / "static"
+    js = (static / "htmx.min.js").read_bytes()
+    # htmx 2.0.11 from npm, checked against the package's published SHA-512
+    assert hashlib.sha256(js).hexdigest() == (
+        "d6fdc75f204e6bdefa99b69bf1e6d4ac69b8a364f77929f45c13476b4000f717"
+    )
+    assert (static / "htmx.LICENSE.txt").read_text(encoding="utf-8").startswith("Zero-Clause BSD")
+    app = checked()[1]
+    text = page("/machines", app)
+    assert '<script src="/static/htmx.min.js" defer></script>' in text
+    assert '"allowEval": false' in text and '"historyCacheSize": 0' in text
+    assert re.findall(r"<script(?![^>]*\bsrc=)", text) == []  # no inline scripts
+    csp = call(app, "GET", "/").headers["content-security-policy"]
+    assert "script-src 'self'" in csp and "connect-src 'self'" in csp
+    assert "unsafe" not in csp
+    served = call(app, "GET", "/static/htmx.min.js")
+    assert served.content == js
+
+
+def test_the_status_poll_reloads_the_page_when_the_check_ends() -> None:
+    clock = Clock()
+    checker, app = checked(clock=clock)
+    clock.now += 61
+    checker.request()
+    running = page("/", app)
+    assert 'hx-get="/status" hx-trigger="every 3s"' in running
+    assert '<noscript><meta http-equiv="refresh" content="5"></noscript>' in running
+    assert call(app, "GET", "/status").status_code == 204
+    checker.check()
+    done = call(app, "GET", "/status")
+    assert (done.status_code, done.headers["hx-refresh"]) == (200, "true")
+    assert 'hx-get="/status"' not in page("/", app)
 
 
 def test_whatever_the_systems_report_is_escaped() -> None:

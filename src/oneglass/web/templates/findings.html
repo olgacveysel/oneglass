@@ -2,7 +2,7 @@
 {% block title %}Findings{% endblock %}
 {% block content %}
 <h1>Findings</h1>
-<form class="filters" method="get" action="{{ prefix }}/findings">
+<form class="filters" method="get" action="{{ prefix }}/findings" hx-get="{{ prefix }}/findings" hx-target="#results" hx-swap="outerHTML" hx-push-url="true" hx-trigger="input delay:300ms, change, submit">
   <input type="search" name="q" value="{{ q }}" placeholder="Machine or detail" aria-label="Machine or detail">
   {% for name, options, every in [("status", statuses, "Every status"), ("rule", rule_ids, "Every rule"), ("system", systems, "Every system"), ("severity", severities, "Every severity")] %}
   <select name="{{ name }}" aria-label="{{ name|capitalize }}">
@@ -13,6 +13,7 @@
   <label><input type="checkbox" name="ok" value="true"{% if ok %} checked{% endif %}> Include ok</label>
   <button type="submit">Filter</button>
 </form>
+{% block results %}<div id="results">
 <p class="muted">{{ rows|length }} findings</p>
 <div class="scroll">
 <table>
@@ -34,4 +35,5 @@
 </tbody>
 </table>
 </div>
+</div>{% endblock %}
 {% endblock %}
