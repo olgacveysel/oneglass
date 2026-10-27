@@ -54,6 +54,16 @@ systems:
   #   type: itop
   #   options: {url: "https://itop.example.net", username: oneglass, password_env: ITOP_PASSWORD}
 
+  # Atlassian Assets on Jira Cloud, as an Atlassian account (email) with an API token and the
+  # Object schema users role on the schema. Attribute names differ per schema: see the adapter.
+  # assets:
+  #   type: atlassian-assets
+  #   options:
+  #     url: https://example.atlassian.net
+  #     username: oneglass@example.net
+  #     password_env: ASSETS_API_TOKEN
+  #     aql: 'objectType in ("Server", "Virtual Machine")'
+
   # Icinga 2, with a read-only ApiUser (permissions = [ "objects/query/Host" ]). Use the node name
   # in url: Icinga's certificates name the node, not its IP.
   # icinga:

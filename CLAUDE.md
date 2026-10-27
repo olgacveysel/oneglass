@@ -198,7 +198,7 @@ installed on servers. No SaaS component.
 ## Current milestone
 
 See `docs/ROADMAP.md`. M1, real read-only adapters: Hetzner Cloud, Hetzner Robot, Icinga 2, Xen
-Orchestra (XCP-ng), Harvester, Prometheus, Wazuh and iTop are done, with `oneglass show`,
+Orchestra (XCP-ng), Harvester, Prometheus, Wazuh, iTop and Atlassian Assets are done, with `oneglass show`,
 Prometheus metrics output and a hand-written machines list (`manual`). M2's first web view
 (`oneglass serve`) is done. Next: the first run on the real systems whenever the accounts are
 ready; NetBox later. M2's HTMX filters and the alias suggestions are done too.
