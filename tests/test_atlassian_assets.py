@@ -75,8 +75,8 @@ def test_objects_become_records(mock: respx.MockRouter) -> None:
     web = objects(mock)["web-01.example.net"]
     assert web.native_id == "object:ITAM-101"
     assert web.hostnames == ["web-01.example.net"]
-    assert web.ips == ["192.0.2.11", "2001:db8::11"]
-    assert web.macs == ["52:54:00:00:00:0b"]
+    assert web.ips == ["203.0.113.11", "2001:db8::11"]
+    assert web.macs == ["86:00:ff:2a:7d:11"]
     assert web.state == "in use"
     assert web.attributes == {
         "object_type": "Virtual Machine",

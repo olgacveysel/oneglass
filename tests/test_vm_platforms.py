@@ -1,7 +1,7 @@
 """End to end: every VM platform together as the source (Harvester, XCP-ng through Xen
 Orchestra, Hetzner Cloud) plus machines listed by hand (physical servers), checked against
-Icinga, Prometheus (node_exporter, mysqld_exporter), Wazuh and iTop, with rules for running
-machines, for database servers and for every machine."""
+Icinga, Prometheus (node_exporter, mysqld_exporter), Wazuh, iTop and Atlassian Assets, with
+rules for running machines, for database servers and for every machine."""
 
 import json
 import logging
@@ -25,6 +25,8 @@ ICINGA = "https://icinga-master.example.net:5665"
 PROMETHEUS = "http://prometheus.example.net:9090"
 WAZUH = "https://wazuh-manager.example.net:55000"
 ITOP = "https://itop.example.net"
+JIRA = "https://example.atlassian.net"
+ASSETS = "https://api.atlassian.com/jsm/assets/workspace/1060ba0e-178b-4e0e-90a1-3edb02cccb5f/v1"
 
 
 def fixture(name: str) -> Any:
@@ -47,6 +49,14 @@ def config() -> Config:
                 "icinga": {"type": "icinga2", "options": {"url": ICINGA, **login}},
                 "wazuh": {"type": "wazuh", "options": {"url": WAZUH, **login}},
                 "itop": {"type": "itop", "options": {"url": ITOP, **login}},
+                "assets": {
+                    "type": "atlassian-assets",
+                    "options": {
+                        "url": JIRA,
+                        "username": "oneglass@example.net",
+                        "password_env": "PASSWORD",
+                    },
+                },
                 "prom-node": {"type": "prometheus", "options": {"url": PROMETHEUS, "job": "node"}},
                 "prom-mysql": {
                     "type": "prometheus",
@@ -74,6 +84,7 @@ def config() -> Config:
                     "id": "in-itop",
                     "require": {"system": "itop", "state": ["production", "implementation"]},
                 },
+                {"id": "in-assets", "require": {"system": "assets"}},
                 {
                     "id": "mysql-exporter",
                     "applies_to": {"running": True, "name": "db*"},
@@ -119,6 +130,15 @@ def serve(router: respx.MockRouter) -> None:
     )
     router.get(f"{WAZUH}/agents").mock(side_effect=wazuh_agents)
     router.post(f"{ITOP}/webservices/rest.php").respond(200, json=fixture("itop/vms_all.json"))
+    router.get(f"{JIRA}/rest/servicedeskapi/assets/workspace").respond(
+        200, json=fixture("atlassian_assets/workspace.json")
+    )
+
+    def assets_objects(request: httpx.Request) -> httpx.Response:
+        page = "aql_page1.json" if request.url.params["startAt"] == "0" else "aql_page2.json"
+        return httpx.Response(200, json=fixture(f"atlassian_assets/{page}"))
+
+    router.post(f"{ASSETS}/object/aql").mock(side_effect=assets_objects)
 
 
 @pytest.fixture(autouse=True)
@@ -177,6 +197,19 @@ def test_every_vm_platform_together_against_icinga(caplog: pytest.LogCaptureFixt
         ("in-itop", "backend-02.example.net", Status.MISSING),
         ("in-itop", "backup-srv-01.example.net", Status.MISSING),
         ("in-itop", "legacy-vm-07", Status.MISSING),
+        # an object in Atlassian Assets for every machine, alongside iTop: web-01 by its MAC
+        ("in-assets", "web-01.example.net", Status.OK),
+        ("in-assets", "db-01", Status.OK),
+        ("in-assets", "build-07", Status.OK),
+        ("in-assets", "web-02.example.net", Status.MISSING),
+        ("in-assets", "db-02", Status.MISSING),
+        ("in-assets", "db-03", Status.MISSING),
+        ("in-assets", "build-agent-3", Status.MISSING),
+        ("in-assets", "web-03", Status.MISSING),
+        ("in-assets", "k8s-node-1", Status.MISSING),
+        ("in-assets", "backend-02.example.net", Status.MISSING),
+        ("in-assets", "backup-srv-01.example.net", Status.MISSING),
+        ("in-assets", "legacy-vm-07", Status.MISSING),
         # mysql-exporter: every database VM in the fixtures is stopped, so none is required
     }
     assert "two sources" not in caplog.text

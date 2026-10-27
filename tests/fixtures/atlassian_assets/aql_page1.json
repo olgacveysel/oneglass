@@ -14,8 +14,8 @@
         {"objectTypeAttributeId": "134", "objectAttributeValues": [{"value": "web-01.example.net", "displayValue": "web-01.example.net"}]},
         {"objectTypeAttributeId": "135", "objectAttributeValues": [{"value": "ITAM-101", "displayValue": "ITAM-101"}]},
         {"objectTypeAttributeId": "140", "objectAttributeValues": [{"value": "web-01.example.net", "displayValue": "web-01.example.net"}]},
-        {"objectTypeAttributeId": "141", "objectAttributeValues": [{"value": "192.0.2.11", "displayValue": "192.0.2.11"}, {"value": "2001:db8::11", "displayValue": "2001:db8::11"}]},
-        {"objectTypeAttributeId": "142", "objectAttributeValues": [{"value": "52:54:00:00:00:0b", "displayValue": "52:54:00:00:00:0b"}]},
+        {"objectTypeAttributeId": "141", "objectAttributeValues": [{"value": "203.0.113.11", "displayValue": "203.0.113.11"}, {"value": "2001:db8::11", "displayValue": "2001:db8::11"}]},
+        {"objectTypeAttributeId": "142", "objectAttributeValues": [{"value": "86:00:ff:2a:7d:11", "displayValue": "86:00:ff:2a:7d:11"}]},
         {"objectTypeAttributeId": "143", "objectAttributeValues": [{"displayValue": "In Use", "status": {"id": "1", "name": "In Use", "category": 1}}]}
       ]
     },
