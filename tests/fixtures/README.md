@@ -27,3 +27,8 @@ names and documentation-only addresses (192.0.2.0/24, 203.0.113.0/24, 2001:db8::
   https://icinga.com/docs/icinga-2/latest/doc/12-icinga2-api/ and the v2.16.5 source (October
   2026). Numbers are floats, as Icinga sends them.
 - `manual/`: a hand-written machines file for the `manual` adapter (the format is Oneglass's own).
+- `atlassian_assets/`: Atlassian Assets on Jira Cloud (`GET /rest/servicedeskapi/assets/workspace`,
+  `POST /object/aql` pages with `objectTypeAttributes`, an error body), shaped after the Assets
+  REST API OpenAPI spec (https://dac-static.atlassian.com/cloud/assets/swagger.v3.json) and the
+  JSM Cloud REST docs (October 2026). `isLast` comes as a string on one page, as in Atlassian's
+  own example.

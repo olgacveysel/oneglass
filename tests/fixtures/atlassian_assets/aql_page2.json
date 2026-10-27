@@ -1,0 +1,20 @@
+{
+  "startAt": 2,
+  "maxResults": 2,
+  "isLast": true,
+  "values": [
+    {
+      "workspaceId": "1060ba0e-178b-4e0e-90a1-3edb02cccb5f",
+      "id": "103",
+      "label": "build-07",
+      "objectKey": "ITAM-103",
+      "objectType": {"id": "23", "name": "Virtual Machine", "objectSchemaId": "6"},
+      "attributes": [
+        {"objectTypeAttributeId": "134", "objectAttributeValues": [{"value": "build-07", "displayValue": "build-07"}]}
+      ]
+    }
+  ],
+  "objectTypeAttributes": [
+    {"id": "134", "name": "Name", "label": true, "type": 0}
+  ]
+}
