@@ -69,7 +69,8 @@ button. Its pages:
 - each machine: what every system has of it, how it was matched, and why a record is ambiguous
 - findings and orphans, with filters
 
-Plain HTML, no JavaScript. It has no login of its own and listens only on 127.0.0.1; for a team,
+Plain HTML rendered by Oneglass; with JavaScript the filters update without reloading the page
+(htmx, served by Oneglass itself), and without it everything works the same. It has no login of its own and listens only on 127.0.0.1; for a team,
 put a reverse proxy with a login in front. [docs/deploy.md](docs/deploy.md) shows a systemd
 service and an nginx setup.
 

@@ -25,8 +25,8 @@ open-source and self-hosted stacks. It must be easy to try, easy to trust, easy 
 ## Stack and commands
 
 Python 3.12. Typer (CLI), pydantic v2 (models and config), httpx (HTTP), PyYAML, rich (tables).
-Later: Textual (TUI), FastAPI + Jinja2 + HTMX (web view), prometheus_client (metrics). **No React,
-no JavaScript build step.** No database until there is a clear need (then SQLite).
+Web view: FastAPI + Jinja2, uvicorn, and htmx vendored as one file (no CDN). **No React, no
+JavaScript build step, no inline scripts.** No database until there is a clear need (then SQLite).
 
 [uv](https://docs.astral.sh/uv/) manages Python 3.12 and the tools; `uv.lock` pins every version
 and CI uses the same lock. Install uv once:
@@ -98,7 +98,7 @@ src/oneglass/
                  serve (the web view), suggest (aliases to copy into the config)
   metrics.py     the report as Prometheus text format (check --format prometheus, /metrics)
   suggest.py     aliases and domain mappings to propose (oneglass suggest, the web view)
-  web/           oneglass serve: FastAPI + Jinja2, plain HTML, no JavaScript
+  web/           oneglass serve: FastAPI + Jinja2, server-rendered HTML; htmx (static/) for filters
     checker.py   Checker: a check every interval and on Check now, the latest Snapshot
     app.py       create_app(): the pages (overview, machines, machine, findings, orphans),
                  /metrics
@@ -201,4 +201,4 @@ See `docs/ROADMAP.md`. M1, real read-only adapters: Hetzner Cloud, Hetzner Robot
 Orchestra (XCP-ng), Harvester, Prometheus, Wazuh and iTop are done, with `oneglass show`,
 Prometheus metrics output and a hand-written machines list (`manual`). M2's first web view
 (`oneglass serve`) is done. Next: the first run on the real systems whenever the accounts are
-ready; then more of M2 (HTMX, the alias workflow); NetBox later.
+ready; NetBox later. M2's HTMX filters and the alias suggestions are done too.

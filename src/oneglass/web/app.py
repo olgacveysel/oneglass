@@ -1,6 +1,8 @@
 """The web view's pages: the overview, machines (one row per machine, one column per rule), one
-machine, findings and orphans. Plain HTML rendered on the server, no JavaScript: filters are GET
-forms, and the only POST is Check now. Jinja2 escapes everything the systems report."""
+machine, findings and orphans. HTML rendered on the server; filters are GET forms, and the only
+POST is Check now. With JavaScript, htmx (vendored in static/) fetches only a filter's results
+and polls while a check runs; without it every page works the same. Jinja2 escapes everything
+the systems report."""
 
 from __future__ import annotations
 
@@ -34,8 +36,8 @@ HERE = Path(__file__).parent
 
 HEADERS = {
     "Content-Security-Policy": (
-        "default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; "
-        "frame-ancestors 'none'; base-uri 'none'"
+        "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self'; "
+        "img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
     ),
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
@@ -121,7 +123,20 @@ def create_app(checker: Checker, *, url_prefix: str = "", background: bool = Tru
             "page": name.removesuffix(".html"),
             **context,
         }
-        return templates.TemplateResponse(request, name, context, status_code=status_code)
+        template = templates.get_template(name)
+        # htmx asks for the results of a filter only; a reload or the back button gets the page
+        partial = (
+            request.headers.get("hx-request") == "true"
+            and request.headers.get("hx-history-restore-request") != "true"
+            and "results" in template.blocks
+        )
+        if partial:
+            ctx = template.new_context({"request": request, **context})
+            response = HTMLResponse("".join(template.blocks["results"](ctx)), status_code)
+        else:
+            response = templates.TemplateResponse(request, name, context, status_code=status_code)
+        response.headers["Vary"] = "HX-Request"  # a cache must not serve one for the other
+        return response
 
     def latest() -> tuple[Report, Config] | None:
         snap = checker.snapshot
@@ -322,6 +337,14 @@ def create_app(checker: Checker, *, url_prefix: str = "", background: bool = Tru
             yaml=render(report.suggestions),
             names=names,
         )
+
+    @app.get("/status")
+    def status() -> Response:
+        """Polled by the page while a check runs: nothing to do until it ends, then a reload."""
+        snap = checker.snapshot
+        if snap.running or (snap.report is None and not snap.error):
+            return Response(status_code=204)
+        return Response(status_code=200, headers={"HX-Refresh": "true"})
 
     @app.post("/check")
     def check_now(request: Request) -> Response:

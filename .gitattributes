@@ -1,1 +1,4 @@
 * text=auto eol=lf
+
+# Vendored as published: no diffs, not counted as our code
+src/oneglass/web/static/htmx.min.js -diff linguist-vendored
