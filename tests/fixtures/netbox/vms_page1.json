@@ -1,0 +1,35 @@
+{
+  "count": 3,
+  "next": "http://netbox.internal:8080/api/virtualization/virtual-machines/?fields=id&limit=2&offset=2",
+  "previous": null,
+  "results": [
+    {
+      "id": 11,
+      "name": "web-01.example.net",
+      "status": {"value": "active", "label": "Active"},
+      "primary_ip4": {"id": 101, "display": "192.0.2.11/24", "family": {"value": 4, "label": "IPv4"}, "address": "192.0.2.11/24", "description": "", "dns_name": "web-01.example.net"},
+      "primary_ip6": {"id": 102, "display": "2001:db8::11/64", "family": {"value": 6, "label": "IPv6"}, "address": "2001:db8::11/64", "description": ""},
+      "site": {"id": 1, "display": "Falkenstein", "name": "Falkenstein", "slug": "fsn1", "description": ""},
+      "cluster": {"id": 3, "display": "xcp-pool-1", "name": "xcp-pool-1", "description": "", "virtualmachine_count": 40},
+      "role": {"id": 5, "display": "Web server", "name": "Web server", "slug": "web-server", "description": ""},
+      "tenant": {"id": 2, "display": "Shop", "name": "Shop", "slug": "shop", "description": ""},
+      "platform": {"id": 4, "display": "Debian 13", "name": "Debian 13", "slug": "debian-13", "description": ""},
+      "tags": [{"id": 9, "display": "prod", "name": "prod", "slug": "prod", "color": "f44336", "description": ""}],
+      "custom_fields": {"vm_uuid": "4c4c4544-0042-3510-8052-b4c04f4e0011"}
+    },
+    {
+      "id": 12,
+      "name": "db-01",
+      "status": {"value": "planned", "label": "Planned"},
+      "primary_ip4": null,
+      "primary_ip6": null,
+      "site": null,
+      "cluster": null,
+      "role": null,
+      "tenant": null,
+      "platform": null,
+      "tags": [],
+      "custom_fields": {"vm_uuid": null}
+    }
+  ]
+}

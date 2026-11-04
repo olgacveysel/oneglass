@@ -8,6 +8,7 @@ from . import (  # noqa: F401
     icinga2,
     itop,
     manual,
+    netbox,
     prometheus,
     wazuh,
     xen_orchestra,

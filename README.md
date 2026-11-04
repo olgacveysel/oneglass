@@ -135,6 +135,7 @@ Every system can be the source of truth or one of the systems checked against it
 | `hetzner-cloud` | Hetzner Cloud, one project | cloud servers: name, IPs, private MACs, status, labels | API token with **Read** permission |
 | `hetzner-robot` | Hetzner Robot | dedicated servers: name, IPs, status, cancelled | webservice user and password (cannot be made read-only; see the adapter's docs) |
 | `icinga2` | Icinga 2 | hosts: name, address, state (up, down, unreachable, pending), groups | API user with only `objects/query/Host` (read-only) |
+| `netbox` | NetBox 4.2 and later | virtual machines and devices: name, primary IPs, DNS names, status, site, role, tenant, platform, tags; a UUID custom field if you keep one; NetBox filters | a token without write rights, whose user may only view VMs, devices and IP addresses |
 | `xen-orchestra` | XCP-ng, through Xen Orchestra (XOA) | VMs of every pool: name, UUID, IPs (guest tools), MACs, power state, pool, tags | user with the built-in **Read only** role (XOA: Essential+ bundle) |
 | `harvester` | SUSE Harvester | VMs of the cluster: name, hostname, firmware UUID, IPs (guest agent), MACs, status, labels | ServiceAccount token that may only get and list VMs |
 | `prometheus` | Prometheus (also Thanos, Mimir, Grafana Cloud) | machines scraped by one job (`up{job=...}`): host, up or down | none, basic auth, or a token for a proxy; the query API only reads |
@@ -148,7 +149,7 @@ Physical servers, or VMs on a platform Oneglass does not read, go in a machines 
 ([machines.example.yaml](machines.example.yaml)) that is part of the source:
 `source: [harvester, xcpng, hcloud, manual]`. Every rule then checks them like any VM.
 
-Planned: NetBox. Credentials always come from an environment variable
+Credentials always come from an environment variable
 (`token_env`, `password_env`) or a file (`token_file`, `password_file`), never from the config.
 
 ## Contributing

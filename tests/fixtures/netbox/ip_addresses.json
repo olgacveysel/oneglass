@@ -1,0 +1,14 @@
+{
+  "count": 4,
+  "next": null,
+  "previous": null,
+  "results": [
+    {"address": "10.0.0.11/24", "dns_name": "web-01.internal.example.net", "assigned_object_type": "virtualization.vminterface",
+     "assigned_object": {"id": 31, "display": "eth1", "virtual_machine": {"id": 11, "display": "web-01.example.net", "name": "web-01.example.net", "description": ""}, "name": "eth1", "description": ""}},
+    {"address": "192.0.2.11/24", "dns_name": "WEB-01.example.net", "assigned_object_type": "virtualization.vminterface",
+     "assigned_object": {"id": 30, "display": "eth0", "virtual_machine": {"id": 11, "display": "web-01.example.net", "name": "web-01.example.net", "description": ""}, "name": "eth0", "description": ""}},
+    {"address": "203.0.113.41/24", "dns_name": "backup.example.net", "assigned_object_type": "dcim.interface",
+     "assigned_object": {"id": 51, "display": "eno1", "device": {"id": 5, "display": "backup-srv-01.example.net", "name": "backup-srv-01.example.net", "description": ""}, "name": "eno1", "description": "", "cable": null, "_occupied": false}},
+    {"address": "192.0.2.99/24", "dns_name": "", "assigned_object_type": null, "assigned_object": null}
+  ]
+}

@@ -176,9 +176,9 @@ docs/ROADMAP.md  milestones
 7. Add the system to `oneglass.example.yaml` comments and to README's supported list.
 
 Done: `hetzner-cloud`, `hetzner-robot`, `icinga2`, `xen-orchestra`, `harvester`, `prometheus`,
-`wazuh` and `itop` (their module docstrings record what was checked and when). Each was built
-from the system's current official docs, read first; do the same for every new adapter. Notes
-for the next one, checked against NetBox 4.7.3 docs and source in October 2026:
+`wazuh`, `itop`, `atlassian-assets` and `netbox` (their module docstrings record what was
+checked and when). Each was built from the system's current official docs, read first; do the
+same for every new adapter. NetBox notes, checked against its docs and source (4.7) in 2026:
 - NetBox: `/api/virtualization/virtual-machines/` and `/api/dcim/devices/` (trailing slash, or a
   302). Tokens: `Bearer nbt_...` (v2, 4.5+) or `Token <key>` (v1, deprecated, gone in 5.0); a
   token's user without view rights gets 200 with an empty list. Paging: `next` link, `limit` is
@@ -203,7 +203,7 @@ installed on servers. No SaaS component.
 ## Current milestone
 
 See `docs/ROADMAP.md`. M1, real read-only adapters: Hetzner Cloud, Hetzner Robot, Icinga 2, Xen
-Orchestra (XCP-ng), Harvester, Prometheus, Wazuh, iTop and Atlassian Assets are done, with `oneglass show`,
-Prometheus metrics output and a hand-written machines list (`manual`). M2's first web view
-(`oneglass serve`) is done. Next: the first run on the real systems whenever the accounts are
-ready; NetBox later. M2's HTMX filters and the alias suggestions are done too.
+Orchestra (XCP-ng), Harvester, Prometheus, Wazuh, iTop, Atlassian Assets and NetBox are done,
+with `oneglass show`, Prometheus metrics output and a hand-written machines list (`manual`).
+M2's web view (`oneglass serve`, HTMX filters, alias suggestions) is done. Next: the first run
+on the real systems whenever the accounts are ready.

@@ -32,3 +32,7 @@ names and documentation-only addresses (192.0.2.0/24, 203.0.113.0/24, 2001:db8::
   REST API OpenAPI spec (https://dac-static.atlassian.com/cloud/assets/swagger.v3.json) and the
   JSM Cloud REST docs (October 2026). `isLast` comes as a string on one page, as in Atlassian's
   own example.
+- `netbox/`: NetBox REST API (`virtualization/virtual-machines` in two pages whose `next` link
+  points at another host, `dcim/devices` with an unnamed device, `ipam/ip-addresses` with
+  `assigned_object`, a 403), shaped after NetBox's docs, serializers and release notes up to
+  v4.7.4 (November 2026).
