@@ -36,6 +36,9 @@ uv run oneglass check --demo
 The demo uses made-up machines with deliberate gaps. `oneglass check --config oneglass.example.yaml`
 does the same from a config file you can copy and edit. To see what a single system returns, for
 example while you set it up, use `oneglass show <system>`: `uv run oneglass show wazuh --demo`.
+Before the first real run, `oneglass doctor --config oneglass.yaml` reads every system once and
+says which work, which cannot be read and why, and which answered with nothing at all (often an
+account that may not see anything), and lists the `CHANGE-ME` placeholders left in the config.
 
 It works in cron and CI: exit code `0` means no gaps, `1` means gaps were found, and `2` means the
 run could not complete (a config error, a system that could not be read, or nothing to check).
