@@ -1,0 +1,17 @@
+# Weekly pull requests for updates of the GitHub Actions and the Python packages in uv.lock.
+# CI runs on each; merge when it is green. Security updates come as soon as they are known.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      # minor and patch updates of all packages in one pull request, majors one by one
+      python-packages:
+        patterns: ["*"]
+        update-types: [minor, patch]

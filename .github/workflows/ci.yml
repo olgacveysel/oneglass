@@ -1,10 +1,16 @@
 name: ci
 on:
   push:
+    branches: [main]
   pull_request:
 
 permissions:
   contents: read
+
+# a newer push to the same branch or pull request cancels the run before it
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:
@@ -26,3 +32,17 @@ jobs:
       - run: uv run --locked ruff format --check .
       - run: uv run --locked mypy src tests
       - run: uv run --locked pytest -q
+
+  docker:
+    # builds the image and checks the Compose demo; nothing is pushed anywhere
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: docker/setup-buildx-action@v4.4.1
+      - uses: docker/build-push-action@v7.4.0
+        with:
+          context: .
+          push: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - run: docker compose config --quiet
