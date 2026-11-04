@@ -28,7 +28,8 @@ reviewed in git) and a Textual TUI (the web view and `oneglass show` cover it).
 ## Next steps, in order
 1. The first run on the real systems (accounts and secrets first; Harvester once its token is
    there); fix what it finds.
-2. The GitHub repository and CI: the workflow has never run, since there is no repository yet.
+2. Done: the GitHub repository (private) and CI, green on Ubuntu and Windows from the first run,
+   with a Docker build and Dependabot.
 3. Whatever the live run shows matters most: NetBox, another system.
 
 ## M3: wider coverage and packaging
