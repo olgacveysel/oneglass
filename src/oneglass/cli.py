@@ -10,6 +10,7 @@ import os
 import re
 import time
 import traceback
+from dataclasses import asdict
 from functools import partial
 from pathlib import Path
 from typing import Annotated, NoReturn
@@ -22,6 +23,7 @@ from rich.table import Table
 from . import __version__
 from .adapters.demo import demo_config
 from .config import Config, ConfigError, load_config
+from .doctor import PLACEHOLDER, diagnose, placeholders
 from .engine import Report, RunError, build_adapter, describe, run, why_empty
 from .metrics import exposition, failed_run
 from .models import Finding, Record, Severity, Status
@@ -148,6 +150,57 @@ def show(
             "an empty list."
         )
     Console().print(summary)
+
+
+@app.command()
+def doctor(
+    config: Annotated[
+        Path | None, typer.Option("--config", "-c", help="Config file (YAML).")
+    ] = None,
+    demo: Annotated[bool, typer.Option("--demo", help="Use built-in demo data.")] = False,
+    fmt: Annotated[str, typer.Option("--format", "-f", help="table or json.")] = "table",
+    debug: Annotated[bool, typer.Option("--debug", help="Show full tracebacks of errors.")] = False,
+) -> None:
+    """Read every system once and say whether it works, before the first real run. Exit 0 if all
+    is well, 1 with warnings only, 2 if a system could not be read."""
+    if fmt not in ("table", "json"):
+        _fail("--format must be 'table' or 'json'")
+    cfg = _config(config, demo, debug)
+    lines = placeholders(config.read_text(encoding="utf-8")) if config is not None else []
+    results = diagnose(cfg)
+    if fmt == "json":
+        answer = {"systems": [asdict(r) for r in results], "placeholders": lines}
+        typer.echo(json.dumps(answer, indent=2))
+    else:
+        table = Table(show_lines=False)
+        for column in ("system", "type", "role", "result", "detail", "time"):
+            table.add_column(column, overflow="fold")
+        colors = {"ok": "green", "warning": "yellow", "error": "red"}
+        for r in results:
+            level = f"[{colors[r.level]}]{r.level}[/{colors[r.level]}]"
+            cells = (r.system, r.type, r.role, r.message, f"{r.seconds:.1f} s")
+            table.add_row(*map(escape, cells[:3]), level, *map(escape, cells[3:]))
+        console = Console()
+        console.print(table)
+        counts = {level: sum(r.level == level for r in results) for level in colors}
+        console.print(
+            f"\n{_count(counts['error'], 'error')}, {_count(counts['warning'], 'warning')}, "
+            f"{counts['ok']} ok."
+        )
+        if lines:
+            where = "line" if len(lines) == 1 else "lines"
+            console.print(
+                f"[yellow]warning[/yellow]: the config still has "
+                f"{_count(len(lines), PLACEHOLDER + ' placeholder')}, on {where} "
+                f"{', '.join(map(str, lines))}."
+            )
+    if any(r.level == "error" for r in results):
+        raise typer.Exit(code=2)
+    raise typer.Exit(code=1 if lines or any(r.level == "warning" for r in results) else 0)
+
+
+def _count(n: int, noun: str) -> str:
+    return f"{n} {noun}" if n == 1 else f"{n} {noun}s"
 
 
 @app.command("suggest")
