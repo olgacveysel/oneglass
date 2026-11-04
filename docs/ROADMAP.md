@@ -8,12 +8,13 @@ adapters with planted gaps, tests, strict typing.
 
 ## M1: first real adapters (read-only)
 Done: Hetzner Cloud, Hetzner Robot, Icinga 2, Xen Orchestra (XCP-ng), Harvester, Prometheus,
-Wazuh, iTop, Atlassian Assets (Jira Cloud) and NetBox (4.2 and later), tested against answers shaped after their docs;
-the first run on live systems is still to come. Several systems can be the source together.
-Also done: `oneglass show` to set up one system at a time, and Prometheus metrics output
-(`--format prometheus --output FILE`, for the textfile collector), and machines listed by hand
-in a YAML file (the `manual` adapter, for physical servers). Next: the first run on the real
-systems; fix identity-matching surprises.
+Wazuh, iTop, Atlassian Assets (Jira Cloud) and NetBox (4.2 and later), tested against answers
+shaped after their docs; the first run on live systems is still to come. Several systems can be
+the source together. Also done: `oneglass show` to set up one system at a time, `oneglass
+doctor` to check them all before the first run, Prometheus metrics output (`--format prometheus
+--output FILE`, for the textfile collector), and machines listed by hand in a YAML file (the
+`manual` adapter, for physical servers). Next: the first run on the real systems; fix
+identity-matching surprises.
 
 ## M2: see it
 Done: the web view, `oneglass serve` (FastAPI + Jinja2, server-rendered HTML): overview,
