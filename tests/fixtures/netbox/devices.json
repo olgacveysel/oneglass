@@ -1,0 +1,31 @@
+{
+  "count": 2,
+  "next": null,
+  "previous": null,
+  "results": [
+    {
+      "id": 5,
+      "name": "backup-srv-01.example.net",
+      "status": {"value": "active", "label": "Active"},
+      "primary_ip4": {"id": 201, "display": "203.0.113.41/24", "family": {"value": 4, "label": "IPv4"}, "address": "203.0.113.41/24", "description": ""},
+      "primary_ip6": null,
+      "site": {"id": 1, "display": "Falkenstein", "name": "Falkenstein", "slug": "fsn1", "description": ""},
+      "cluster": null,
+      "role": {"id": 6, "display": "Backup", "name": "Backup", "slug": "backup", "description": ""},
+      "tenant": null,
+      "platform": null,
+      "tags": [],
+      "custom_fields": {}
+    },
+    {
+      "id": 6,
+      "name": null,
+      "status": {"value": "active", "label": "Active"},
+      "primary_ip4": null, "primary_ip6": null,
+      "site": {"id": 1, "display": "Falkenstein", "name": "Falkenstein", "slug": "fsn1", "description": ""},
+      "cluster": null,
+      "role": {"id": 7, "display": "Patch panel", "name": "Patch panel", "slug": "patch-panel", "description": ""},
+      "tenant": null, "platform": null, "tags": [], "custom_fields": {}
+    }
+  ]
+}
