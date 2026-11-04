@@ -9,7 +9,7 @@ source: netbox            # the system that says which machines exist or should 
 #   source: [harvester, xcpng, hcloud, manual]
 
 systems:
-  netbox: {type: demo-source}      # real: type: netbox (planned)
+  netbox: {type: demo-source}      # real: type: netbox, see below
   wazuh:  {type: demo-wazuh}       # real: type: wazuh, see below
   icinga: {type: demo-icinga}      # real: type: icinga2, see below
   itop:   {type: demo-itop}        # real: type: itop, see below
@@ -25,6 +25,16 @@ systems:
   # Machines no platform reports (physical servers), listed by hand in a YAML file kept in git;
   # see machines.example.yaml. A relative path is relative to this config file.
   # manual: {type: manual, options: {file: machines.yaml}}
+
+  # NetBox, as the source or checked against one, with a token without write rights whose user
+  # may only view VMs, devices and IP addresses. Check it with `oneglass show netbox` first: a
+  # user without view rights gets empty lists, not an error.
+  # netbox:
+  #   type: netbox
+  #   options:
+  #     url: https://netbox.example.net
+  #     token_env: NETBOX_TOKEN
+  #     filters: {status: active}                # NetBox filters, for VMs and devices
 
   # Harvester VMs, with a read-only ServiceAccount token (see the adapter's docstring).
   # harvester:

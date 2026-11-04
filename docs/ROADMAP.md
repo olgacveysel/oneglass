@@ -8,12 +8,12 @@ adapters with planted gaps, tests, strict typing.
 
 ## M1: first real adapters (read-only)
 Done: Hetzner Cloud, Hetzner Robot, Icinga 2, Xen Orchestra (XCP-ng), Harvester, Prometheus,
-Wazuh, iTop and Atlassian Assets (Jira Cloud), tested against answers shaped after their docs;
+Wazuh, iTop, Atlassian Assets (Jira Cloud) and NetBox (4.2 and later), tested against answers shaped after their docs;
 the first run on live systems is still to come. Several systems can be the source together.
 Also done: `oneglass show` to set up one system at a time, and Prometheus metrics output
 (`--format prometheus --output FILE`, for the textfile collector), and machines listed by hand
 in a YAML file (the `manual` adapter, for physical servers). Next: the first run on the real
-systems; fix identity-matching surprises. NetBox later.
+systems; fix identity-matching surprises.
 
 ## M2: see it
 Done: the web view, `oneglass serve` (FastAPI + Jinja2, server-rendered HTML): overview,
@@ -30,7 +30,7 @@ reviewed in git) and a Textual TUI (the web view and `oneglass show` cover it).
    there); fix what it finds.
 2. Done: the GitHub repository (private) and CI, green on Ubuntu and Windows from the first run,
    with a Docker build and Dependabot.
-3. Whatever the live run shows matters most: NetBox, another system.
+3. Whatever the live run shows matters most.
 
 ## M3: wider coverage and packaging
 Done: a ready Grafana dashboard (grafana/oneglass.json, Grafana 12 and newer); a Dockerfile,
