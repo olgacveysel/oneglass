@@ -71,6 +71,13 @@ class Report(BaseModel):
     def exceptions(self) -> dict[str, Exception]:
         return self._exceptions
 
+    def counts_by_rule(self) -> dict[str, Counter[str]]:
+        """For each rule id, how many of its findings have each status, in one pass over them."""
+        counts: dict[str, Counter[str]] = {}
+        for finding in self.findings:
+            counts.setdefault(finding.rule_id, Counter())[finding.status.value] += 1
+        return counts
+
     def failing(self, fail_on: Severity) -> list[Finding]:
         """The gaps that fail the run: errors, and also warnings when fail_on is warning."""
         counted = {Severity.ERROR, fail_on}

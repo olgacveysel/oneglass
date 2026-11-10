@@ -3,6 +3,7 @@ Assets REST API's OpenAPI spec and the Jira Service Management workspace endpoin
 
 import base64
 import json
+import logging
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -91,6 +92,19 @@ def test_an_object_with_few_attributes(mock: respx.MockRouter) -> None:
     build = found["build-07"]
     assert (build.hostnames, build.ips, build.state) == ([], [], "present")
     assert build.attributes == {"object_type": "Virtual Machine", "key": "ITAM-103"}
+
+
+def test_objects_without_key_or_id_are_left_out(
+    mock: respx.MockRouter, caplog: pytest.LogCaptureFixture
+) -> None:
+    page = fixture("aql_page2.json")
+    page["values"].append({"label": "no-key", "objectType": {"name": "Server"}, "attributes": []})
+    page["values"].append({"label": "no-key-2", "objectType": {"name": "Server"}})
+    mock.post(f"{ASSETS}/object/aql").respond(200, json=page)
+    with caplog.at_level(logging.WARNING):
+        found = [r.name for r in adapter(workspace_id=WORKSPACE).fetch()]
+    assert found == ["build-07"]
+    assert "assets: 2 objects without a key or id were left out" in caplog.text
 
 
 def test_it_pages_until_the_last_page(mock: respx.MockRouter) -> None:

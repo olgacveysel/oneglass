@@ -99,7 +99,8 @@ class Netbox(Adapter):
             for k, on in (("vm", self.settings.virtual_machines), ("device", self.settings.devices))
             if on
         ]
-        with Api(self.name, self.settings, scheme="Bearer" if v2 else "Token", hints=HINTS) as api:
+        scheme = "Bearer" if v2 else "Token"
+        with Api(self.name, self.settings, scheme=scheme, hints=HINTS, token=token) as api:
             objects = {kind: list(self._list(api, kind)) for kind in kinds}
             dns = self._dns_names(api) if self.settings.dns_names else {}
         records: list[Record] = []

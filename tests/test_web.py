@@ -355,7 +355,7 @@ PROMETHEUS_TEXT = "text/plain; version=0.0.4; charset=utf-8"
 
 def test_metrics_for_prometheus() -> None:
     clock = Clock()
-    checker, app = checked(clock=clock)
+    checker, app = checked(clock=clock, timer=clock)
     response = call(app, "GET", "/metrics")
     assert (response.status_code, response.headers["content-type"]) == (200, PROMETHEUS_TEXT)
     lines = response.text.splitlines()
@@ -367,6 +367,19 @@ def test_metrics_for_prometheus() -> None:
         'oneglass_gap{rule="itop-ci-exists",system="itop",asset="db-02.example.net",'
         'status="missing",severity="error"} 1'
     ) in lines
+
+
+def test_the_duration_comes_from_a_clock_that_never_jumps() -> None:
+    wall, timer = Clock(), Clock()
+
+    def load() -> Config:
+        wall.now -= 3600  # the wall clock is set back an hour during the check
+        timer.now += 2.5
+        return demo_config()
+
+    checker = Checker(load, interval=900, clock=wall, timer=timer)
+    checker.check()
+    assert checker.snapshot.duration == 2.5
 
 
 def test_metrics_before_the_first_check() -> None:

@@ -152,17 +152,21 @@ class Api:
         basic: tuple[str, SecretStr] | None = None,
         token_header: str | None = None,
         hints: Mapping[int, str] | None = None,
+        token: SecretStr | None = None,
     ) -> None:
         """scheme: how the token goes in Authorization (Bearer, Token). token_header: a header
         of its own for the token instead, without scheme (iTop: Auth-Token). hints: what to
-        check on a 401 or 403, when the system can say it better than the general words."""
+        check on a 401 or 403, when the system can say it better than the general words.
+        token: one the adapter has read already (to pick the scheme by it); else token_env or
+        token_file is read here."""
         self.system = system
         self.timeout = options.timeout
         self._base = str(httpx.URL(options.url).copy_with(query=None, fragment=None))
         self._secrets: list[str] = []  # revealed for a header: masked in every error message
         self._hints = {401: "check the token", 403: "check what the token may read"}
         headers = {"Accept": "application/json"}
-        token = read_secret(system, "token", options.token_env, options.token_file)
+        if token is None:
+            token = read_secret(system, "token", options.token_env, options.token_file)
         if token is not None:
             if token_header is not None:
                 headers[token_header] = self._reveal(token)

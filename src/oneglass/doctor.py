@@ -50,7 +50,7 @@ def diagnose(config: Config, clock: Callable[[], float] = time.monotonic) -> lis
         try:
             records = build_adapter(config, name).fetch()
         except ConfigError as exc:
-            message = str(exc).removeprefix(f"system '{name}': ")
+            message = _without_system(str(exc), name)
             return Diagnosis(name, system.type, role, "error", message, None, clock() - started)
         except Exception as exc:  # whatever stops it, the others are still read
             return Diagnosis(
@@ -67,6 +67,14 @@ def diagnose(config: Config, clock: Callable[[], float] = time.monotonic) -> lis
 
     with ThreadPoolExecutor(max_workers=WORKERS) as pool:
         return list(pool.map(one, config.systems))
+
+
+def _without_system(message: str, name: str) -> str:
+    """A config error on one line, without the system's name, which the table shows anyway:
+    "system 'x': unknown type" and "system 'x' options:\\n  url: Field required" alike."""
+    for prefix in (f"system '{name}': ", f"system '{name}' options:"):
+        message = message.removeprefix(prefix)
+    return "; ".join(line.strip() for line in message.splitlines() if line.strip())
 
 
 def placeholders(text: str) -> list[int]:
