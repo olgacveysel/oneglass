@@ -36,7 +36,7 @@ reviewed in git) and a Textual TUI (the web view and `oneglass show` cover it).
 ## M3: wider coverage and packaging
 Done: a ready Grafana dashboard (grafana/oneglass.json, Grafana 12 and newer); a Dockerfile,
 and `compose.yaml` with Oneglass, Prometheus and Grafana on the demo data, so `docker compose
-up` works with no real systems. Next: a published image (once the repository is public), more
+up` works with no real systems. Done: the image, published to ghcr.io (private) on every merge to main. Next: more
 sources and targets (Proxmox/libvirt, Zabbix, backup freshness).
 
 ## M4: community
