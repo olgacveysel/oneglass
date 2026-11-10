@@ -135,3 +135,13 @@ def test_every_action_has_an_exact_version() -> None:
     steps = [s for job in workflow()["jobs"].values() for s in job["steps"]]
     for action in [s["uses"] for s in steps if "uses" in s]:
         assert re.fullmatch(r"[\w.-]+/[\w.-]+@v\d+\.\d+\.\d+", action), action
+
+
+def test_ci_runs_the_image_before_it_can_be_published() -> None:
+    docker = workflow()["jobs"]["docker"]
+    script = "\n".join(s.get("run", "") for s in docker["steps"])
+    assert "docker run --rm oneglass:ci check --demo" in script
+    assert 'test "$code" -eq 1' in script  # the demo's planted gaps: not 0, not 2
+    assert "serve --demo" in script and "Health.Status" in script
+    build = next(s for s in docker["steps"] if "build-push-action" in s.get("uses", ""))
+    assert build["with"]["load"] is True and build["with"]["push"] is False

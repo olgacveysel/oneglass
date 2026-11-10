@@ -24,14 +24,19 @@ quick look. Errors go to stderr: a check that failed, a system that could not be
 
 ## Linux: a systemd service
 
-1. A system user, and the repository in its home:
+1. A system user, and the repository in its home. The repository is private: clone it with a
+   fine-grained GitHub token for this repository only, with read access to Contents and an
+   expiry date, typed as the password when git asks (it is not saved):
 
    ```bash
-   sudo useradd --system --create-home --home-dir /opt/oneglass --shell /usr/sbin/nologin oneglass
-   # copy the repository to /opt/oneglass (git clone, once it has a remote), then:
+   sudo git clone https://github.com/olgacveysel/oneglass.git /opt/oneglass
+   sudo useradd --system --home-dir /opt/oneglass --shell /usr/sbin/nologin oneglass
    sudo chown -R oneglass: /opt/oneglass
    cd /opt/oneglass && sudo -u oneglass uv sync --locked --no-dev
    ```
+
+   To update: `sudo -u oneglass git -C /opt/oneglass pull` (with the token again), the `uv sync`
+   line, and `sudo systemctl restart oneglass`. With Docker there is nothing to clone (below).
 
 2. The config, the machines file and the secrets in `/etc/oneglass`, readable by the service
    and nobody else. One secret per file, a single line:

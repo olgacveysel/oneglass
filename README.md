@@ -6,10 +6,9 @@
 <p align="center">One view of what's covered, and what's missing.</p>
 
 > **Status: pre-alpha.** The first real adapters (Hetzner Cloud, Hetzner Robot, Icinga 2, Xen
-> Orchestra, Harvester, Prometheus, Wazuh, iTop, Atlassian Assets, and a hand-written machines
-> list) are tested against answers shaped after their documentation, not yet against live
-> systems. More are next, see
-> [docs/ROADMAP.md](docs/ROADMAP.md).
+> Orchestra, Harvester, Prometheus, Wazuh, iTop, Atlassian Assets, NetBox, and a hand-written
+> machines list) are tested against answers shaped after their documentation, not yet against
+> live systems. The first live run is next, see [docs/ROADMAP.md](docs/ROADMAP.md).
 
 Every new server has to be added to a handful of tools: your inventory (NetBox, a CMDB), monitoring,
 a SIEM or EDR, backups. It is easy to miss one, and nothing tells you. Oneglass treats one system, or
