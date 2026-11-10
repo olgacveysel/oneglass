@@ -117,8 +117,9 @@ src/oneglass/
     demo.py      demo adapters with made-up data and planted gaps
     manual.py    machines listed by hand in a YAML file (machines.example.yaml), no HTTP
 tests/           pytest; mirror the module names
-grafana/         the dashboard (classic JSON, schemaVersion 41) and a provisioning example;
-                 tests/test_grafana.py keeps its queries on metrics.HELP
+grafana/         the dashboard (classic JSON, schemaVersion 41), a provisioning example and
+                 alert rules (alerts.yaml); tests/test_grafana.py keeps their queries on
+                 metrics.HELP
 Dockerfile       the image (uv, locked deps only, non-root); compose.yaml: the demo with
                  Prometheus and Grafana, its configs in docker/; tests/test_docker.py
 docs/ROADMAP.md  milestones

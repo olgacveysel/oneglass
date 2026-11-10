@@ -113,6 +113,12 @@ set your address in its Oneglass web view box and save the dashboard with that v
 a newer version replaces it. To manage it through files instead:
 [grafana/provisioning.yaml](grafana/provisioning.yaml).
 
+**Ready alert rules:** [grafana/alerts.yaml](grafana/alerts.yaml), provisioned like the dashboard:
+a check that could not read every system, no finished check for over an hour (or no metrics at
+all), and one alert per error gap, so a notification names the machines that are new. Set your
+Prometheus data source's uid in it (the file says where), and route `source=oneglass` to a
+contact point. The Compose demo loads them; Alerting → Alert rules shows them firing.
+
 ## How it works
 
 1. **Adapters** read one system each and return normalized records.
