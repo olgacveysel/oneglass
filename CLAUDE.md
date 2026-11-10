@@ -55,7 +55,7 @@ After changing dependencies in `pyproject.toml`, run `uv lock` and commit `uv.lo
 
 Repository: github.com/olgacveysel/oneglass (private). Every change goes on a branch and through a
 pull request; CI (`.github/workflows/ci.yml`: the four checks on Ubuntu and Windows, and a Docker
-build with the Compose file checked) must be green before it is merged. After a merge, CI
+build that runs the image, with the Compose file checked) must be green before it is merged. After a merge, CI
 publishes the image to ghcr.io/olgacveysel/oneglass (private), tagged `main` and `sha-<commit>`. Dependabot opens weekly
 pull requests for the Actions and for uv.lock; review them like any other change.
 

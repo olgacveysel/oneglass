@@ -30,15 +30,15 @@ reviewed in git) and a Textual TUI (the web view and `oneglass show` cover it).
 1. The first run on the real systems (accounts and secrets first; Harvester once its token is
    there); fix what it finds.
 2. Done: the GitHub repository (private) and CI, green on Ubuntu and Windows from the first run,
-   with a Docker build and Dependabot.
+   with a Docker build and Dependabot; the image is published to ghcr.io from main.
 3. Whatever the live run shows matters most.
 
 ## M3: wider coverage and packaging
 Done: a ready Grafana dashboard (grafana/oneglass.json, Grafana 12 and newer) and alert rules
-(grafana/alerts.yaml); a Dockerfile,
-and `compose.yaml` with Oneglass, Prometheus and Grafana on the demo data, so `docker compose
-up` works with no real systems. Done: the image, published to ghcr.io (private) on every merge to main. Next: more
-sources and targets (Proxmox/libvirt, Zabbix, backup freshness).
+(grafana/alerts.yaml); a Dockerfile, and `compose.yaml` with Oneglass, Prometheus and Grafana on
+the demo data, so `docker compose up` works with no real systems; the image, published to
+ghcr.io (private) on every merge to main once CI has seen it start. Next: more sources and
+targets (Proxmox/libvirt, Zabbix, backup freshness).
 
 ## M4: community
 Plugin entry points so third parties can ship adapters. Contributor guide. Optional: results from a
