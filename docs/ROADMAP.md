@@ -34,7 +34,8 @@ reviewed in git) and a Textual TUI (the web view and `oneglass show` cover it).
 3. Whatever the live run shows matters most.
 
 ## M3: wider coverage and packaging
-Done: a ready Grafana dashboard (grafana/oneglass.json, Grafana 12 and newer); a Dockerfile,
+Done: a ready Grafana dashboard (grafana/oneglass.json, Grafana 12 and newer) and alert rules
+(grafana/alerts.yaml); a Dockerfile,
 and `compose.yaml` with Oneglass, Prometheus and Grafana on the demo data, so `docker compose
 up` works with no real systems. Done: the image, published to ghcr.io (private) on every merge to main. Next: more
 sources and targets (Proxmox/libvirt, Zabbix, backup freshness).

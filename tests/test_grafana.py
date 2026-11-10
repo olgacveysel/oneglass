@@ -120,3 +120,65 @@ def test_the_provisioning_example_points_at_the_dashboard() -> None:
     assert example["apiVersion"] == 1
     [provider] = example["providers"]
     assert provider["type"] == "file"
+
+
+ALERTS = GRAFANA / "alerts.yaml"
+
+
+def alert_rules() -> list[dict[str, Any]]:
+    data = yaml.safe_load(ALERTS.read_text(encoding="utf-8"))
+    assert data["apiVersion"] == 1
+    [group] = data["groups"]
+    assert group["folder"] == "Oneglass"
+    rules: list[dict[str, Any]] = group["rules"]
+    return rules
+
+
+def test_the_alert_rules_are_the_three_promised() -> None:
+    assert [r["uid"] for r in alert_rules()] == [
+        "oneglass-check-incomplete",
+        "oneglass-check-late",
+        "oneglass-error-gap",
+    ]
+
+
+def test_every_alert_rule_queries_oneglass_metrics_on_one_data_source() -> None:
+    for rule in alert_rules():
+        refs = {d["refId"]: d for d in rule["data"]}
+        assert rule["condition"] in refs
+        queries = [d for d in rule["data"] if d["datasourceUid"] != "__expr__"]
+        # the demo's data source: one uid to change for a Grafana of your own
+        assert {d["datasourceUid"] for d in queries} == {"oneglass-prometheus"}
+        for query in queries:
+            names = set(re.findall(r"\boneglass_[a-z_]+", query["model"]["expr"]))
+            assert names and names <= set(HELP), query["model"]["expr"]
+            assert query["model"]["instant"] is True
+        for expression in (d for d in rule["data"] if d["datasourceUid"] == "__expr__"):
+            assert expression["model"]["expression"] in refs
+        assert rule["labels"]["source"] == "oneglass"
+
+
+def test_alert_templates_use_plain_dollar_labels() -> None:
+    # checked in Grafana 12.4: "$$labels" is not unescaped there, it shows up as written
+    text = ALERTS.read_text(encoding="utf-8")
+    assert "{{ $labels.asset }}" in text
+    assert "$$" not in text
+
+
+def test_missing_metrics_alert_only_where_that_means_trouble() -> None:
+    no_data = {r["uid"]: r["noDataState"] for r in alert_rules()}
+    assert no_data == {
+        "oneglass-check-incomplete": "OK",
+        "oneglass-check-late": "Alerting",
+        "oneglass-error-gap": "OK",
+    }
+
+
+def test_the_demo_provisions_the_alert_rules() -> None:
+    compose = yaml.safe_load((GRAFANA.parent / "compose.yaml").read_text(encoding="utf-8"))
+    mounts = compose["services"]["grafana"]["volumes"]
+    assert "./grafana/alerts.yaml:/etc/grafana/provisioning/alerting/oneglass.yaml:ro" in mounts
+    datasource = yaml.safe_load(
+        (GRAFANA.parent / "docker" / "grafana-datasource.yaml").read_text(encoding="utf-8")
+    )
+    assert datasource["datasources"][0]["uid"] == "oneglass-prometheus"

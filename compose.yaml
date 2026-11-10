@@ -56,6 +56,7 @@ services:
       # the same provisioning file as for a Grafana of your own
       - ./grafana/provisioning.yaml:/etc/grafana/provisioning/dashboards/oneglass.yaml:ro
       - ./grafana/oneglass.json:/var/lib/grafana/dashboards/oneglass/oneglass.json:ro
+      - ./grafana/alerts.yaml:/etc/grafana/provisioning/alerting/oneglass.yaml:ro
       - grafana-data:/var/lib/grafana
     ports:
       - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"

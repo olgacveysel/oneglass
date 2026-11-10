@@ -1,0 +1,116 @@
+# Grafana alert rules for Oneglass (Grafana 12 and newer), for Prometheus scraping /metrics or
+# reading the file `oneglass check --format prometheus` writes.
+#
+# 1. Copy this file to Grafana's provisioning folder, under alerting/ (Linux packages:
+#    /etc/grafana/provisioning/alerting/oneglass.yaml). Grafana reads it at start.
+# 2. Set datasourceUid (three times below) to your Prometheus data source's uid: Connections →
+#    Data sources → Prometheus; the uid is the last part of the page's address.
+# 3. Send them somewhere: Alerting → Notification policies, e.g. a policy for source=oneglass
+#    with your contact point. Without one they go to the default policy.
+#
+# The rules stay as the file says (they cannot be edited in the UI); to change one, change the
+# file and restart Grafana.
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: oneglass
+    folder: Oneglass
+    interval: 1m
+    rules:
+      - uid: oneglass-check-incomplete
+        title: Oneglass check incomplete
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: oneglass-prometheus
+            model:
+              refId: A
+              expr: min(oneglass_run_complete)
+              instant: true
+              range: false
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: lt, params: [1]}
+        noDataState: OK                 # no metrics at all: "Oneglass checks late" says so
+        execErrState: Error
+        for: 1m
+        labels:
+          source: oneglass
+          severity: error
+        annotations:
+          summary: The latest Oneglass check could not read every system, or did not run.
+          description: >-
+            Its results are incomplete: gaps in the systems it could not read are not shown.
+            Look at the web view's overview, or run `oneglass doctor` for what failed and why.
+
+      - uid: oneglass-check-late
+        title: Oneglass checks late
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: oneglass-prometheus
+            model:
+              refId: A
+              expr: time() - max(oneglass_last_run_timestamp_seconds)
+              instant: true
+              range: false
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [3600]}   # seconds: 4 times the default interval
+        noDataState: Alerting           # no metrics at all: Oneglass or its scrape is gone
+        execErrState: Error
+        for: 5m
+        labels:
+          source: oneglass
+          severity: error
+        annotations:
+          summary: No Oneglass check has finished for more than an hour.
+          description: >-
+            The gaps on the dashboard are old. Is `oneglass serve` (or the cron job) running, and
+            does Prometheus still reach it (up{job="oneglass"})?
+
+      - uid: oneglass-error-gap
+        title: Oneglass error gap
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: oneglass-prometheus
+            model:
+              refId: A
+              # one alert per gap: the notification says which machines are new
+              expr: max by (rule, system, asset, status) (oneglass_gap{severity="error"})
+              instant: true
+              range: false
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [0]}
+        noDataState: OK                 # no error gaps
+        execErrState: Error
+        for: 0s
+        keepFiringFor: 1h               # a failed check shows no gaps: not a reason to resolve
+        labels:
+          source: oneglass
+          severity: error
+        annotations:
+          summary: '{{ $labels.asset }} is {{ $labels.status }} in {{ $labels.system }}'
+          description: >-
+            Rule {{ $labels.rule }}: {{ $labels.asset }} is {{ $labels.status }} in
+            {{ $labels.system }}. The machine page in the web view says why.
