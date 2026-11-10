@@ -200,6 +200,14 @@ def test_present_accepts_any_state_even_when_written_out() -> None:
     assert finding.status is Status.OK
 
 
+def test_states_compare_without_case() -> None:
+    # written as a system's UI shows it; adapters report states as their APIs do
+    [finding] = run(records_config(RUNNING_SOURCE, RUNNING_TARGET, state=["Running"])).findings
+    assert finding.status is Status.OK
+    [present] = run(records_config(RUNNING_SOURCE, RUNNING_TARGET, state=["Present"])).findings
+    assert present.status is Status.OK
+
+
 def test_a_named_state_is_still_required() -> None:
     [finding] = run(records_config(RUNNING_SOURCE, RUNNING_TARGET, state=["off"])).findings
     assert finding.status is Status.UNHEALTHY

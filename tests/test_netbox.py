@@ -156,6 +156,25 @@ def test_both_token_formats(env: str, header: str, mock: respx.MockRouter) -> No
     assert routes["vms"].calls[0].request.headers["authorization"] == header
 
 
+def test_the_token_is_read_once(
+    mock: respx.MockRouter, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from oneglass.adapters import base
+
+    reads: list[str] = []
+    real = base.read_secret
+
+    def counting(system: str, name: str, env: str | None, file: Path | None) -> Any:
+        reads.append(name)
+        return real(system, name, env, file)
+
+    monkeypatch.setattr("oneglass.adapters.netbox.read_secret", counting)
+    monkeypatch.setattr("oneglass.adapters.http.read_secret", counting)
+    serve(mock)
+    adapter().fetch()
+    assert reads == ["token"]
+
+
 def test_without_a_token_it_reads_as_anonymous(mock: respx.MockRouter) -> None:
     routes = serve(mock)
     Netbox("netbox", {"url": URL}).fetch()

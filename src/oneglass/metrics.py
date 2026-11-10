@@ -45,11 +45,12 @@ def exposition(report: Report, config: Config, finished: float, duration: float)
         samples["oneglass_system_up"].append(
             ((("system", system),), 0 if system in report.exceptions else 1)
         )
+    by_rule = report.counts_by_rule()
     for rule in config.rules:
-        mine = [f for f in report.findings if f.rule_id == rule.id]
+        counts = by_rule.get(rule.id, Counter())
         labels = (("rule", rule.id), ("system", rule.require.system))
-        samples["oneglass_checks"].append((labels, len(mine)))
-        samples["oneglass_ok"].append((labels, sum(f.status is Status.OK for f in mine)))
+        samples["oneglass_checks"].append((labels, counts.total()))
+        samples["oneglass_ok"].append((labels, counts[Status.OK.value]))
     gaps: Counter[Labels] = Counter()
     gap: Counter[Labels] = Counter()  # counted, so that two equal gaps stay one valid series
     for f in report.gaps:

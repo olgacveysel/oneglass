@@ -168,8 +168,9 @@ def create_app(checker: Checker, *, url_prefix: str = "", background: bool = Tru
         report, config = found
         failed = report.exceptions
         rules = []
+        by_rule = report.counts_by_rule()
         for rule in config.rules:
-            counts = Counter(f.status.value for f in report.findings if f.rule_id == rule.id)
+            counts = by_rule.get(rule.id, Counter())
             rules.append(
                 {
                     "rule": rule,

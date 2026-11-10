@@ -66,6 +66,13 @@ def test_zero_records_says_what_usually_causes_it(write_config: WriteConfig) -> 
     )
 
 
+def test_option_errors_fit_on_one_line(write_config: WriteConfig) -> None:
+    text = "source: m\nsystems:\n  m: {type: manual, options: {path: x}}\n"
+    [result] = diagnose(config(text, write_config))
+    assert result.level == "error"
+    assert result.message == "file: Field required; path: unknown key, check the spelling"
+
+
 def test_an_empty_machines_file_says_so(write_config: WriteConfig, tmp_path: Path) -> None:
     (tmp_path / "machines.yaml").write_text("machines: []\n", encoding="utf-8")
     text = "source: m\nsystems:\n  m: {type: manual, options: {file: machines.yaml}}\n"

@@ -36,6 +36,7 @@ Each object becomes a Record:
 
 from __future__ import annotations
 
+import logging
 import re
 from collections.abc import Iterator
 from typing import Any
@@ -45,6 +46,8 @@ from pydantic import Field, field_validator
 from ..models import AttrValue, Record
 from .base import Adapter, AdapterError, parse_options, register
 from .http import MAX_PAGES, Api, BasicAuthOptions
+
+log = logging.getLogger(__name__)
 
 API = "https://api.atlassian.com"
 ID = re.compile(r"[A-Za-z0-9-]+")  # goes into the URL path as it is
@@ -107,6 +110,7 @@ class AtlassianAssets(Adapter):
 
     def _objects(self, api: Api) -> Iterator[Record]:
         start = 0
+        nameless = 0  # objects without key or id: they would all share one native id
         for _ in range(MAX_PAGES):
             page = api.post(
                 "/object/aql",
@@ -124,10 +128,17 @@ class AtlassianAssets(Adapter):
                 for a in page.get("objectTypeAttributes") or []
             }
             for obj in page["values"]:
-                yield self._record(obj, names)
+                if obj.get("objectKey") or obj.get("id"):
+                    yield self._record(obj, names)
+                else:
+                    nameless += 1
             start += len(page["values"])
             # isLast came as a string in Atlassian's own example: accept both
             if not page["values"] or str(page.get("isLast", page.get("last"))).lower() == "true":
+                if nameless:
+                    log.warning(
+                        "%s: %d objects without a key or id were left out", self.name, nameless
+                    )
                 return
         raise AdapterError(self.name, f"still more objects after {MAX_PAGES} pages")
 

@@ -87,7 +87,11 @@ def evaluate_rule(rule: Rule, asset: Record, result: SystemResult) -> Finding:
     wanted = rule.require.state
     matches = result.by_source.get(asset.native_id, [])
 
-    good = matches if "present" in wanted else [m for m in matches if m.record.state in wanted]
+    # case does not matter, as in applies_to: iTop shows Production, its API says production
+    states = {state.lower() for state in wanted}
+    good = (
+        matches if "present" in states else [m for m in matches if m.record.state.lower() in states]
+    )
     if good:
         return Finding(
             rule_id=rule.id,

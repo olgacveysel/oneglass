@@ -40,12 +40,14 @@ class Checker:
         cooldown: float = 60.0,
         debug: bool = False,
         clock: Callable[[], float] = time.time,
+        timer: Callable[[], float] = time.monotonic,
     ) -> None:
         self.interval = interval  # seconds between the end of one check and the next
         self.cooldown = cooldown  # seconds after a check before Check now is accepted
         self._load = load
         self._debug = debug
-        self._clock = clock
+        self._clock = clock  # when things happen, for people and Prometheus
+        self._timer = timer  # how long they take: a clock that never jumps
         self._lock = threading.Lock()
         self._wake = threading.Event()
         self._stop = threading.Event()
@@ -79,7 +81,7 @@ class Checker:
         """One check, in this thread."""
         with self._lock:
             self._snapshot = replace(self._snapshot, running=True)
-        started = self._clock()
+        started = self._timer()
         try:
             config = self._load()
             report = run(config)
@@ -95,8 +97,8 @@ class Checker:
         for system, problem in report.exceptions.items():
             self._show_traceback(problem)
             log.warning("%s could not be read: %s", system, describe(problem))
-        ended = self._clock()
-        self._finish(Snapshot(report, config, ended, ended - started))
+        duration = self._timer() - started
+        self._finish(Snapshot(report, config, self._clock(), duration))
 
     def start(self) -> None:
         self._thread = threading.Thread(target=self._loop, name="oneglass-checks", daemon=True)
