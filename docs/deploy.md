@@ -89,11 +89,29 @@ quick look. Errors go to stderr: a check that failed, a system that could not be
 ## Docker
 
 The image runs `oneglass serve` as a non-root user (uid 999), with only the locked
-dependencies. There is no published image yet; build it from the repository:
+dependencies. CI publishes it after every merge to `main`, once every check passed, as
+`ghcr.io/olgacveysel/oneglass`, tagged `main` (the latest) and `sha-<commit>` (that commit, for
+good). It is private like the repository, so the server needs a token to pull it:
 
-```bash
-docker build -t oneglass:0.0.1 .
-```
+1. On GitHub: Settings → Developer settings → Personal access tokens → Tokens (classic), a new
+   token with only `read:packages` (GitHub's registry takes no fine-grained tokens), and an
+   expiry date. Save it on the server in a file only root reads, e.g. `/root/ghcr-token`.
+2. On the server, log in once, then pull:
+
+   ```bash
+   sudo docker login ghcr.io -u olgacveysel --password-stdin < /root/ghcr-token
+   sudo docker pull ghcr.io/olgacveysel/oneglass:main
+   ```
+
+3. Check the config with it before running the web view (the group number is explained below):
+
+   ```bash
+   sudo docker run --rm -v /etc/oneglass:/etc/oneglass:ro --group-add 998      ghcr.io/olgacveysel/oneglass:main doctor --config /etc/oneglass/oneglass.yaml
+   ```
+
+To update, pull again and restart (`docker compose pull && docker compose up -d`). To stay on
+one version, use a `sha-` tag instead of `main`; the package page on GitHub lists them. Without
+the registry, build it from the repository instead: `docker build -t oneglass:0.0.1 .`.
 
 It reads `/etc/oneglass/oneglass.yaml`. Mount the folder with the config, the machines file
 and the secrets read-only; relative paths in the config are relative to the config file, so
@@ -104,7 +122,7 @@ one on the host (`sudo groupadd --system oneglass`), give it the files (`sudo ch
 ```yaml
 services:
   oneglass:
-    image: oneglass:0.0.1
+    image: ghcr.io/olgacveysel/oneglass:main
     restart: unless-stopped
     ports:
       - "127.0.0.1:8080:8080"     # for the reverse proxy and Prometheus on this machine
@@ -122,9 +140,9 @@ services:
 
 Inside the container it has to listen on every address to be reachable at all, so it warns
 that it has no login; publish the port on 127.0.0.1 as above, and keep it 8080 inside the
-container, where the image's health check looks. To try the image with your config without
-Compose: `docker run --rm -v /etc/oneglass:/etc/oneglass:ro --group-add 998 oneglass:0.0.1
-show hcloud --config /etc/oneglass/oneglass.yaml`.
+container, where the image's health check looks. To try one system without Compose: `docker run --rm -v
+/etc/oneglass:/etc/oneglass:ro --group-add 998 ghcr.io/olgacveysel/oneglass:main show hcloud
+--config /etc/oneglass/oneglass.yaml`.
 
 ## A reverse proxy with a login
 

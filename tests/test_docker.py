@@ -110,3 +110,28 @@ def test_the_build_context_leaves_out_what_the_image_does_not_need() -> None:
     ignored = (ROOT / ".dockerignore").read_text(encoding="utf-8").split()
     for name in (".venv", ".git", "*.local.yaml", "tests"):
         assert name in ignored, name
+
+
+def workflow() -> dict[str, Any]:
+    data: dict[str, Any] = yaml.safe_load(
+        (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    )
+    return data
+
+
+def test_only_main_publishes_the_image_and_only_after_every_check() -> None:
+    jobs = workflow()["jobs"]
+    publish = jobs["publish"]
+    assert publish["if"] == "github.event_name == 'push' && github.ref == 'refs/heads/main'"
+    assert set(publish["needs"]) == set(jobs) - {"publish"}
+    assert workflow()["permissions"] == {"contents": "read"}
+    for name, job in jobs.items():
+        pushes = [s for s in job["steps"] if s.get("with", {}).get("push") is True]
+        writes = job.get("permissions", {}).get("packages") == "write"
+        assert (name == "publish") == bool(pushes) == writes, name
+
+
+def test_every_action_has_an_exact_version() -> None:
+    steps = [s for job in workflow()["jobs"].values() for s in job["steps"]]
+    for action in [s["uses"] for s in steps if "uses" in s]:
+        assert re.fullmatch(r"[\w.-]+/[\w.-]+@v\d+\.\d+\.\d+", action), action

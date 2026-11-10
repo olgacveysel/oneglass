@@ -56,7 +56,8 @@ Then open http://127.0.0.1:3000 for Grafana and http://127.0.0.1:8080 for the we
 Everything listens on this machine only; `docker compose down -v` removes it again, history
 included. A port already taken: `ONEGLASS_PORT=18080 docker compose up --build` (also
 `PROMETHEUS_PORT`, `GRAFANA_PORT`; then set the dashboard's Oneglass web view box to the new
-address for its links). [docs/deploy.md](docs/deploy.md#docker) shows the image with a real
+address for its links). Every merge to `main` publishes the image to GitHub's registry (private);
+[docs/deploy.md](docs/deploy.md#docker) shows how a server pulls it and runs it with a real
 config.
 
 ## Web view
