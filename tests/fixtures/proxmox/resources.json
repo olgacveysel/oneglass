@@ -1,0 +1,9 @@
+{"data": [
+  {"id": "qemu/100", "type": "qemu", "vmid": 100, "name": "web-01", "node": "pve1", "status": "running", "template": 0, "tags": "prod;web", "pool": "shop", "hastate": "started", "uptime": 86400},
+  {"id": "qemu/101", "type": "qemu", "vmid": 101, "name": "db-01", "node": "pve1", "status": "running", "template": 0, "uptime": 3600},
+  {"id": "qemu/103", "type": "qemu", "vmid": 103, "name": "build-07", "node": "pve2", "status": "stopped", "template": 0, "uptime": 0},
+  {"id": "lxc/201", "type": "lxc", "vmid": 201, "name": "dns-01", "node": "pve2", "status": "running", "template": 0, "tags": "infra", "uptime": 7200},
+  {"id": "lxc/202", "type": "lxc", "vmid": 202, "name": "mail-01", "node": "pve2", "status": "stopped", "template": 0, "uptime": 0},
+  {"id": "qemu/104", "type": "qemu", "vmid": 104, "name": "app-09", "node": "pve3", "status": "unknown", "template": 0},
+  {"id": "qemu/9000", "type": "qemu", "vmid": 9000, "name": "tmpl-debian13", "node": "pve1", "status": "stopped", "template": 1}
+]}

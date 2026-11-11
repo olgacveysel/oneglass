@@ -180,7 +180,7 @@ docs/ROADMAP.md  milestones
 7. Add the system to `oneglass.example.yaml` comments and to README's supported list.
 
 Done: `hetzner-cloud`, `hetzner-robot`, `icinga2`, `xen-orchestra`, `harvester`, `prometheus`,
-`wazuh`, `itop`, `atlassian-assets`, `netbox` and `zabbix` (their module docstrings record what was
+`wazuh`, `itop`, `atlassian-assets`, `netbox`, `zabbix` and `proxmox` (their module docstrings record what was
 checked and when). Each was built from the system's current official docs, read first; do the
 same for every new adapter. NetBox notes, checked against its docs and source (4.7) in 2026:
 - NetBox: `/api/virtualization/virtual-machines/` and `/api/dcim/devices/` (trailing slash, or a
@@ -194,6 +194,11 @@ same for every new adapter. NetBox notes, checked against its docs and source (4
   `auth` property is gone in 7.2, `selectGroups` too (use `selectHostGroups`). Values are strings.
   No offset paging: one host.get. Agent availability is per interface (`available`), plus the
   host's `active_available` for active checks; `status` 1 is disabled, `flags` 4 discovered.
+- Proxmox VE (8 and 9, sources read 2026): `Authorization: PVEAPIToken=USER@REALM!ID=SECRET`;
+  `/cluster/resources?type=vm` lists every guest (template 1 = template, status unknown = node
+  down); config per guest at its own node. PVEAuditor reads configs; the guest agent needs
+  VM.GuestAgent.Audit (9, in PVEAuditor) or VM.Monitor (8, not in it). Agent errors are 500s,
+  an offline node 595. Every 401 costs 3 s: never retry one.
 
 ## Conventions
 
@@ -212,8 +217,8 @@ installed on servers. No SaaS component.
 ## Current milestone
 
 See `docs/ROADMAP.md`. M1, real read-only adapters: Hetzner Cloud, Hetzner Robot, Icinga 2, Xen
-Orchestra (XCP-ng), Harvester, Prometheus, Wazuh, iTop, Atlassian Assets, NetBox and Zabbix are
-done, with `oneglass show`, Prometheus metrics output and a hand-written machines list
+Orchestra (XCP-ng), Harvester, Prometheus, Wazuh, iTop, Atlassian Assets, NetBox, Zabbix and Proxmox
+VE are done, with `oneglass show`, Prometheus metrics output and a hand-written machines list
 (`manual`).
 M2's web view (`oneglass serve`, HTMX filters, alias suggestions) is done. Next: the first run
 on the real systems whenever the accounts are ready.

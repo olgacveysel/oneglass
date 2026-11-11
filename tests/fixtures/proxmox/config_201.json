@@ -1,0 +1,1 @@
+{"data": {"hostname": "dns-01", "net0": "name=eth0,bridge=vmbr0,hwaddr=BC:24:11:DD:EE:01,ip=192.0.2.53/24,gw=192.0.2.1,ip6=auto,type=veth", "searchdomain": "example.net", "digest": "7a8b9c"}}

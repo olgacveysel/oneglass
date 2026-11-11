@@ -1,0 +1,1 @@
+{"data": {"hostname": "mail-01", "net0": "name=eth0,bridge=vmbr0,hwaddr=BC:24:11:DD:EE:02,ip=dhcp,type=veth", "digest": "aabbcc"}}
