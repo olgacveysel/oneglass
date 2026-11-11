@@ -216,6 +216,18 @@ class Api:
         that means "nothing there"), return the answer instead of raising: JSON, or None."""
         return self._request("GET", path, accept, params=params)
 
+    def try_get(
+        self, path: str, params: Mapping[str, Any] | None = None, *, accept: Collection[int]
+    ) -> tuple[int | None, Any]:
+        """GET for a request whose failure is not the whole system's (one guest of a cluster):
+        (status, answer) for a status in `accept` (answer as in get()) or a success, and
+        (None, None) when the server does not answer in time or cannot be reached. Anything
+        else raises as in get()."""
+        try:
+            return self._exchange("GET", path, accept, params=params)
+        except _Unreachable:
+            return None, None
+
     def post(
         self,
         path: str,
@@ -344,12 +356,19 @@ class Api:
         raise self._error(f"GET {path}: still more pages after {max_pages}; paging does not end")
 
     def _request(self, method: str, path: str, accept: Collection[int], **kwargs: Any) -> Any:
+        return self._exchange(method, path, accept, **kwargs)[1]
+
+    def _exchange(
+        self, method: str, path: str, accept: Collection[int], **kwargs: Any
+    ) -> tuple[int, Any]:
+        """The status and decoded JSON of a request; an AdapterError for anything else."""
         where = f"{method} {path.split('?')[0]}"  # a query string can hold secrets: never shown
         try:
             response = self._client.request(method, path, **kwargs)
         except httpx.TimeoutException as exc:
             raise self._error(
-                f"no answer to {where} within {self.timeout:g}s; check url, or raise timeout"
+                f"no answer to {where} within {self.timeout:g}s; check url, or raise timeout",
+                _Unreachable,
             ) from exc
         except httpx.ConnectError as exc:
             if "mismatch, certificate is not valid for" in str(exc):
@@ -362,15 +381,17 @@ class Api:
                     f"the TLS certificate of {self._base} could not be verified; "
                     "set ca_file to your CA bundle"
                 ) from exc
-            raise self._error(f"cannot connect to {self._base}: {_first_line(exc)}") from exc
+            raise self._error(
+                f"cannot connect to {self._base}: {_first_line(exc)}", _Unreachable
+            ) from exc
         except httpx.HTTPError as exc:
             raise self._error(f"{where} failed: {type(exc).__name__}: {_first_line(exc)}") from exc
         status = response.status_code
         if status in accept:
             try:
-                return response.json()
+                return status, response.json()
             except ValueError:
-                return None
+                return status, None
         if response.is_redirect:
             raise self._error(
                 f"HTTP {status} from {where}: the server redirects; "
@@ -389,7 +410,7 @@ class Api:
         if response.is_error:
             raise self._error(f"HTTP {status} from {where}")
         try:
-            return response.json()
+            return status, response.json()
         except ValueError as exc:
             raise self._error(f"{where} did not return JSON; check url") from exc
 
@@ -429,10 +450,14 @@ class Api:
         self._secrets += [value, quote(value, safe="")]
         return value
 
-    def _error(self, reason: str) -> AdapterError:
+    def _error(self, reason: str, kind: type[AdapterError] = AdapterError) -> AdapterError:
         for secret in self._secrets:  # the last line of defense: messages are built without them
             reason = reason.replace(secret, "***")
-        return AdapterError(self.system, reason)
+        return kind(self.system, reason)
+
+
+class _Unreachable(AdapterError):
+    """No answer in time, or no connection: what try_get() turns into (None, None)."""
 
 
 def dig(data: Any, dotted: str) -> Any:

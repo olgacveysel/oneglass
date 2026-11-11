@@ -7,6 +7,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
+import httpx
 import pytest
 import respx
 
@@ -139,22 +140,86 @@ def test_templates_are_left_out(mock: respx.MockRouter) -> None:
     assert "qemu:9000" not in records(mock)
 
 
-def test_a_guest_on_a_node_that_does_not_answer(mock: respx.MockRouter) -> None:
-    app = records(mock)["qemu:104"]
-    assert (app.name, app.state, app.ips) == ("app-09", "unknown", [])
-    assert not any("/104/" in str(c.request.url) for c in mock.calls)
-
-
-def test_a_config_that_cannot_be_read_is_a_warning(
+def test_a_guest_on_a_node_the_cluster_lost_is_not_asked_but_named(
     mock: respx.MockRouter, caplog: pytest.LogCaptureFixture
 ) -> None:
-    serve(mock)
-    mock.get("/nodes/pve2/qemu/103/config").respond(595, text="595 No route to host")
+    with caplog.at_level(logging.WARNING):
+        app = records(mock)["qemu:104"]
+    assert (app.name, app.state, app.ips) == ("app-09", "unknown", [])
+    assert not any("/104/" in str(c.request.url) for c in mock.calls)
+    assert "node pve3 did not answer; 1 guest(s) without config or IPs: app-09" in caplog.text
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [httpx.Response(595, text="595 No route to host"), httpx.ReadTimeout("no answer")],
+    ids=["595", "timeout"],
+)
+def test_a_node_that_stops_answering_is_asked_nothing_more(
+    failure: Any, mock: respx.MockRouter, caplog: pytest.LogCaptureFixture
+) -> None:
+    routes = serve(mock)
+    if isinstance(failure, httpx.Response):
+        mock.get("/nodes/pve2/qemu/103/config").mock(return_value=failure)
+    else:
+        mock.get("/nodes/pve2/qemu/103/config").mock(side_effect=failure)
+    with caplog.at_level(logging.WARNING):
+        found = {r.native_id: r for r in adapter().fetch()}
+    # one wait for pve2, not one per guest: its containers are taken from the list as they are
+    assert not routes["config201"].called and not routes["config202"].called
+    assert not routes["lxc"].called
+    assert (found["lxc:201"].state, found["lxc:201"].ips) == ("running", [])
+    assert "node pve2 did not answer; 3 guest(s) without config or IPs: build-07, dns-01, " in (
+        caplog.text
+    )
+    assert found["qemu:100"].ips  # the other nodes are read as usual
+
+
+def test_a_config_proxmox_cannot_give_is_a_warning_of_its_own(
+    mock: respx.MockRouter, caplog: pytest.LogCaptureFixture
+) -> None:
+    routes = serve(mock)
+    mock.get("/nodes/pve2/qemu/103/config").respond(500, json={"data": None, "message": "x"})
     with caplog.at_level(logging.WARNING):
         found = {r.native_id: r for r in adapter().fetch()}
     assert found["qemu:103"].macs == []
-    assert "1 guest(s) without config or IPs" in caplog.text
-    assert "build-07" in caplog.text
+    assert routes["config201"].called  # the node answers: its other guests are read
+    assert "could not give the config or IPs of 1 guest(s) (HTTP 500): build-07" in caplog.text
+    assert "pve2 did not answer" not in caplog.text
+
+
+def test_a_guest_agent_that_is_not_running_is_no_warning(
+    mock: respx.MockRouter, caplog: pytest.LogCaptureFixture
+) -> None:
+    with caplog.at_level(logging.WARNING):
+        records(mock)  # db-01's agent answers 500: not running
+    assert "db-01" not in caplog.text
+
+
+@pytest.mark.parametrize("body", [b"", b"forbidden"], ids=["empty", "not JSON"])
+def test_a_403_from_the_agent_counts_whatever_its_text(
+    body: bytes, mock: respx.MockRouter, caplog: pytest.LogCaptureFixture
+) -> None:
+    routes = serve(mock)
+    mock.get("/nodes/pve1/qemu/100/agent/network-get-interfaces").respond(403, content=body)
+    with caplog.at_level(logging.WARNING):
+        adapter().fetch()
+    assert caplog.text.count("may not ask guest agents") == 1
+    assert not routes["agent101"].called
+
+
+def test_only_the_mac_settings_of_a_network_line_are_read() -> None:
+    from oneglass.adapters.proxmox import _from_config
+
+    ips: list[str] = []
+    macs: list[str] = []
+    uuids: list[str] = []
+    config = {
+        "net0": "virtio=BC:24:11:AA:00:99,bridge=vmbr0,trunks=aabbccddeeff",
+        "net1": "e1000,bridge=vmbr1,macaddr=bc:24:11:aa:01:99",
+    }
+    _from_config("qemu", config, ips, macs, uuids)
+    assert macs == ["bc:24:11:aa:00:99", "bc:24:11:aa:01:99"]
 
 
 def test_proxmox_8_without_agent_rights_warns_once_and_goes_on(

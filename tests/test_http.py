@@ -598,3 +598,31 @@ def test_a_secret_file_with_a_byte_order_mark(tmp_path: Path) -> None:
     secret.write_bytes(b"\xef\xbb\xbf" + TOKEN.encode() + b"\r\n")
     found = read_secret("netbox", "token", None, secret)
     assert found is not None and found.get_secret_value() == TOKEN
+
+
+# --- try_get: one request among many, whose failure is not the whole system's ---------------
+
+
+def test_try_get_gives_the_status_of_an_accepted_answer(mock: respx.MockRouter) -> None:
+    mock.get("/ok").respond(200, json={"data": 1})
+    mock.get("/gone").respond(595, text="595 No route to host")
+    with api() as client:
+        assert client.try_get("/ok", accept={595}) == (200, {"data": 1})
+        assert client.try_get("/gone", accept={595}) == (595, None)  # not JSON
+
+
+@pytest.mark.parametrize(
+    "failure", [httpx.ReadTimeout("slow"), httpx.ConnectError("refused")], ids=["timeout", "down"]
+)
+def test_try_get_gives_none_when_there_is_no_answer(
+    failure: Exception, mock: respx.MockRouter
+) -> None:
+    mock.get("/slow").mock(side_effect=failure)
+    with api() as client:
+        assert client.try_get("/slow", accept=()) == (None, None)
+
+
+def test_try_get_still_raises_for_what_is_not_accepted(mock: respx.MockRouter) -> None:
+    mock.get("/secret").respond(401)
+    with api() as client:
+        assert "check the token" in error_of(lambda: client.try_get("/secret", accept={595}))

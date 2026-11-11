@@ -42,12 +42,11 @@ Each host becomes a Record:
 
 from __future__ import annotations
 
-import re
 from typing import Any
 
 from pydantic import Field
 
-from ..matching import norm_ip
+from ..matching import looks_like_hostname, norm_ip
 from ..models import Record
 from .base import Adapter, AdapterError, parse_options, register
 from .http import Api, BasicAuthOptions
@@ -65,7 +64,6 @@ ATTRS = [  # only what is needed: Icinga answers with every attribute otherwise
     "downtime_depth",
     "acknowledgement",
 ]
-HOSTNAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9.-]*")
 
 
 class Icinga2Options(BasicAuthOptions):
@@ -113,7 +111,7 @@ class Icinga2(Adapter):
         hostnames: list[str] = []
         ips: list[str] = []
         display = str(attrs.get("display_name") or "")
-        if display != name and HOSTNAME.fullmatch(display):
+        if display != name and looks_like_hostname(display):
             hostnames.append(display)
         for key in ("address", "address6"):
             value = str(attrs.get(key) or "").strip()

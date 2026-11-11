@@ -21,8 +21,10 @@ the guest agent from Proxmox VE 9 on (VM.GuestAgent.Audit); on 8 the agent needs
 which also opens the QEMU monitor, so Oneglass then warns once and goes without agent IPs.
 
 Requests: one for the list, one config per guest, and one for the IPs of each running VM with
-an agent and each running container. Guests on a node that does not answer keep what the list
-says, with a warning.
+the agent on and each running container, one after another. A VM whose agent is on but not
+installed costs about 3 s (Proxmox pings the agent first); with many such VMs, install the
+agent or set guest_agent: false. A node that does not answer is asked nothing more in that
+check: its guests keep what the list says, and one warning names them.
 
 Each guest (not templates) becomes a Record:
   native_id   qemu:<vmid> or lxc:<vmid>
@@ -46,7 +48,7 @@ from typing import Any
 
 from pydantic import SecretStr, model_validator
 
-from ..matching import norm_ip, norm_mac
+from ..matching import macs_in, norm_ip, norm_mac
 from ..models import Record
 from .base import Adapter, AdapterError, parse_options, read_secret, register
 from .http import Api, HttpOptions
@@ -55,8 +57,11 @@ log = logging.getLogger(__name__)
 
 API = "/api2/json"
 TOKEN = re.compile(r"[^\s!@]+@[^\s!@]+![A-Za-z][A-Za-z0-9._-]*=\S+")
-# a guest whose node does not answer, a guest agent that is not running: no data, not fatal
-NO_DATA = {500, 501, 502, 503, 595, 596}
+# Answers about one guest that are no reason to fail the whole system: its node does not
+# answer (595, 596 from the node asked through; 502 to 504 from a proxy), or Proxmox cannot
+# give its data (500, e.g. a guest agent that is not running)
+NODE_DOWN = {502, 503, 504, 595, 596}
+GUEST_ERROR = {500, 501}
 NETWORK = re.compile(r"net\d+")
 IPCONFIG = re.compile(r"ipconfig\d+")
 
@@ -106,7 +111,8 @@ class _Reader:
         self.settings = settings
         self.api = api
         self.agent = settings.guest_agent  # turned off after a 403 (Proxmox VE 8)
-        self.unread: list[str] = []
+        self.down: dict[str, list[str]] = {}  # node -> its guests read from the list only
+        self.failed: list[str] = []  # guests whose config Proxmox could not give
 
     def read(self) -> list[Record]:
         guests = self._data("/cluster/resources", {"type": "vm"})
@@ -119,25 +125,57 @@ class _Reader:
             and guest.get("type") in ("qemu", "lxc")
             and not _number(guest.get("template"))
         ]
-        if self.unread:
+        for node, names in self.down.items():
             log.warning(
-                "%s: %d guest(s) without config or IPs, their node did not answer: %s",
+                "%s: node %s did not answer; %d guest(s) without config or IPs: %s",
                 self.system,
-                len(self.unread),
-                ", ".join(self.unread[:10]),
+                node,
+                len(names),
+                _some(names),
+            )
+        if self.failed:
+            log.warning(
+                "%s: Proxmox could not give the config or IPs of %d guest(s) (HTTP 500): %s",
+                self.system,
+                len(self.failed),
+                _some(self.failed),
             )
         if self.settings.nodes:
             records += self._nodes()
         return records
 
-    def _data(self, path: str, params: dict[str, Any] | None = None, *, quiet: bool = False) -> Any:
-        """The data of an answer; None for an answer in NO_DATA when quiet."""
-        answer = self.api.get(API + path, params, accept=NO_DATA if quiet else ())
+    def _data(self, path: str, params: dict[str, Any] | None = None) -> Any:
+        answer = self.api.get(API + path, params)
         if isinstance(answer, dict) and "data" in answer:
             return answer["data"]
-        if quiet:
-            return None
         raise AdapterError(self.system, f"GET {API}{path}: the answer has no data; check url")
+
+    def _guest_data(self, node: str, name: str, path: str, *, agent: bool = False) -> Any:
+        """The data of one guest's request, or None. A node that does not answer is asked
+        nothing more (each request would wait for the timeout); a 403 is fatal, except from the
+        guest agent, which Proxmox VE 8 does not let PVEAuditor ask."""
+        if node in self.down:
+            self.down[node].append(name)
+            return None
+        accept = NODE_DOWN | GUEST_ERROR | ({403} if agent else set())
+        status, answer = self.api.try_get(API + path, accept=accept)
+        if status is None or status in NODE_DOWN:
+            self.down[node] = [name]
+            return None
+        if status == 403:
+            self.agent = False
+            log.warning(
+                "%s: the token may not ask guest agents (Proxmox VE 8 needs VM.Monitor for "
+                "that); VMs are matched without the IPs their agent knows",
+                self.system,
+            )
+            return None
+        if status in GUEST_ERROR:
+            # a guest agent that is not running is a 500 too: normal, not worth a warning
+            if not agent:
+                self.failed.append(name)
+            return None
+        return answer.get("data") if isinstance(answer, dict) else None
 
     def _guest(self, guest: dict[str, Any]) -> Record:
         kind, vmid, node = str(guest["type"]), str(guest.get("vmid", "")), str(guest.get("node"))
@@ -147,16 +185,20 @@ class _Reader:
         ips: list[str] = []
         macs: list[str] = []
         uuids: list[str] = []
-        config = self._data(f"{base}/config", quiet=True) if status != "unknown" else None
+        config: Any = None
+        if status == "unknown":  # the cluster has lost its node: asking would only wait
+            self.down.setdefault(node, []).append(name)
+        else:
+            config = self._guest_data(node, name, f"{base}/config")
         if isinstance(config, dict):
             _from_config(kind, config, ips, macs, uuids)
-        elif status != "unknown":
-            self.unread.append(name)
-        if status == "running":
+        if status == "running" and node not in self.down:
             if kind == "lxc":
-                _add_interfaces(self._data(f"{base}/interfaces", quiet=True), ips, macs)
+                _add_interfaces(self._guest_data(node, name, f"{base}/interfaces"), ips, macs)
             elif self.agent and isinstance(config, dict) and _agent_on(config.get("agent")):
-                _add_interfaces(self._agent(base), ips, macs)
+                path = f"{base}/agent/network-get-interfaces"
+                data = self._guest_data(node, name, path, agent=True)
+                _add_interfaces(data.get("result") if isinstance(data, dict) else None, ips, macs)
         attributes: dict[str, Any] = {
             "running": status == "running",
             "kind": "vm" if kind == "qemu" else "container",
@@ -176,23 +218,6 @@ class _Reader:
             state=status,
             attributes=attributes,
         )
-
-    def _agent(self, base: str) -> Any:
-        path = f"{API}{base}/agent/network-get-interfaces"
-        answer = self.api.get(path, accept=NO_DATA | {403})
-        if not isinstance(answer, dict):
-            return None
-        if isinstance(answer.get("data"), dict):
-            return answer["data"].get("result")
-        # errors: {"data": null, "message": "QEMU guest agent is not running"}, or a 403
-        if "permission" in str(answer.get("message", "")).lower():
-            self.agent = False
-            log.warning(
-                "%s: the token may not ask guest agents (Proxmox VE 8 needs VM.Monitor for "
-                "that); VMs are matched without the IPs their agent knows",
-                self.system,
-            )
-        return None
 
     def _nodes(self) -> list[Record]:
         status = self._data("/cluster/status")
@@ -220,11 +245,14 @@ def _from_config(
 ) -> None:
     for key, value in config.items():
         if NETWORK.fullmatch(key):
-            for item, setting in _settings(value):
+            for index, (item, setting) in enumerate(_settings(value)):
                 if kind == "lxc" and item in ("ip", "ip6"):
                     _add_ip(setting, ips)
-                elif norm_mac(setting) and (kind == "qemu" or item == "hwaddr"):
-                    _add(norm_mac(setting), macs)
+                # the MAC is the model's value (virtio=BC:24:..), macaddr= or, for containers,
+                # hwaddr=; nothing else in the line is read as one
+                elif (kind == "qemu" and (index == 0 or item == "macaddr")) or item == "hwaddr":
+                    for mac in macs_in(setting):
+                        _add(mac, macs)
         elif kind == "qemu" and IPCONFIG.fullmatch(key):
             for item, setting in _settings(value):
                 if item in ("ip", "ip6"):
@@ -278,6 +306,11 @@ def _add_ip(value: str, ips: list[str]) -> None:
 def _add(value: str, values: list[str]) -> None:
     if value not in values:
         values.append(value)
+
+
+def _some(names: list[str]) -> str:
+    more = f" and {len(names) - 10} more" if len(names) > 10 else ""
+    return ", ".join(names[:10]) + more
 
 
 def _tags(value: Any) -> list[str]:

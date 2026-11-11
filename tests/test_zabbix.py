@@ -181,3 +181,38 @@ def test_zabbix_as_the_source(mock: respx.MockRouter) -> None:
     found = {f.asset: f.status for f in report.findings}
     assert found["app-02"] is Status.OK
     assert found["web-01.example.net"] is Status.MISSING
+
+
+def host(**fields: Any) -> dict[str, Any]:
+    return {"hostid": "1", "host": "srv-17", "name": "srv-17", "status": "0", **fields}
+
+
+def one(mock: respx.MockRouter, entry: dict[str, Any]) -> Record:
+    mock.post(API).respond(200, json={"jsonrpc": "2.0", "result": [entry], "id": 1})
+    [record] = adapter().fetch()
+    return record
+
+
+@pytest.mark.parametrize(
+    ("text", "macs"),
+    [
+        ("Dell R640 bay 12", []),  # twelve hex digits in it, but no MAC
+        ("aa:bb:cc:dd:ee:01 / spare", ["aa:bb:cc:dd:ee:01"]),
+        ("AA-BB-CC-DD-EE-01, aabb.ccdd.ee02", ["aa:bb:cc:dd:ee:01", "aa:bb:cc:dd:ee:02"]),
+    ],
+)
+def test_only_macs_written_as_macs_count(
+    text: str, macs: list[str], mock: respx.MockRouter
+) -> None:
+    assert one(mock, host(inventory={"macaddress_a": text})).macs == macs
+
+
+@pytest.mark.parametrize(
+    ("visible", "hostnames"),
+    [("Database", []), ("db-17", []), ("db-17.example.net", ["db-17.example.net"])],
+)
+def test_a_visible_name_counts_only_as_a_full_name(
+    visible: str, hostnames: list[str], mock: respx.MockRouter
+) -> None:
+    # a single word could match any machine of that short name
+    assert one(mock, host(name=visible)).hostnames == hostnames
