@@ -14,6 +14,7 @@ stands for another. Known limits: docs/ROADMAP.md.
 from __future__ import annotations
 
 import ipaddress
+import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
@@ -36,6 +37,27 @@ def norm_mac(mac: str) -> str:
     if len(digits) != 12:
         return ""
     return ":".join(digits[i : i + 2] for i in range(0, 12, 2))
+
+
+HOSTNAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9.-]*")
+# a MAC written as six pairs with : or - (or none), or as three groups of four with dots
+MAC = re.compile(
+    r"(?<![0-9A-Fa-f:.-])"
+    r"(?:[0-9A-Fa-f]{2}(?P<sep>[:-]?)[0-9A-Fa-f]{2}(?:(?P=sep)[0-9A-Fa-f]{2}){4}"
+    r"|[0-9A-Fa-f]{4}\.[0-9A-Fa-f]{4}\.[0-9A-Fa-f]{4})"
+    r"(?![0-9A-Fa-f:.-])"
+)
+
+
+def looks_like_hostname(text: str) -> bool:
+    """Letters, digits, dots and dashes, as a host or domain name has: "web-01", "web-01.ex.net"."""
+    return bool(HOSTNAME.fullmatch(text))
+
+
+def macs_in(text: str) -> list[str]:
+    """The MACs written in a free text (an inventory field), normalized; none from text that
+    only happens to hold twelve hex digits, such as "Dell R640 bay 12"."""
+    return [norm_mac(match.group()) for match in MAC.finditer(text)]
 
 
 def norm_ip(ip: str) -> str:

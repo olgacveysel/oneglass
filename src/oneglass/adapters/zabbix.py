@@ -19,10 +19,11 @@ user may not read, so a group without Read gives a list with machines missing.
 Each host (not templates) becomes a Record:
   native_id   host:<hostid>
   name        the host name (technical name, e.g. web-01 or web-01.example.net)
-  hostnames   the visible name if it differs and looks like a hostname; the DNS names of its
-              interfaces
+  hostnames   the visible name if it differs and is a full name (web-01.example.net: with a
+              dot, so that a visible name such as "Database" matches nothing); the DNS
+              names of its interfaces
   ips         the IPs of its interfaces
-  macs        MAC address A and B of its inventory, if inventory is on and they are MACs
+  macs        the MACs written in MAC address A and B of its inventory, if inventory is on
   state       disabled (not monitored); else available, unavailable or unknown: whether the
               Zabbix agent answers (a passive agent interface, or active checks), and for hosts
               without agent, their other interfaces (SNMP, IPMI, JMX)
@@ -31,12 +32,11 @@ Each host (not templates) becomes a Record:
 
 from __future__ import annotations
 
-import re
 from typing import Any
 
 from pydantic import Field, field_validator, model_validator
 
-from ..matching import norm_mac
+from ..matching import looks_like_hostname, macs_in
 from ..models import Record
 from .base import Adapter, AdapterError, parse_options, register
 from .http import Api, HttpOptions
@@ -54,7 +54,6 @@ HOST_FIELDS = [
 INTERFACE_FIELDS = ["type", "ip", "dns", "available"]
 AGENT = "1"  # interface type: 1 agent, 2 SNMP, 3 IPMI, 4 JMX
 AVAILABLE, UNAVAILABLE = "1", "2"  # interface available and host active_available; 0 is unknown
-HOSTNAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9.-]*")
 
 
 class ZabbixOptions(HttpOptions):
@@ -123,7 +122,8 @@ class Zabbix(Adapter):
             raise AdapterError(self.name, "host.get returned a host without hostid or host")
         visible = str(host.get("name") or "")
         interfaces = _dicts(host.get("interfaces"))
-        hostnames = [visible] if visible != name and HOSTNAME.fullmatch(visible) else []
+        full_name = "." in visible and looks_like_hostname(visible)
+        hostnames = [visible] if visible != name and full_name else []
         ips: list[str] = []
         for interface in interfaces:
             dns = str(interface.get("dns") or "").strip()
@@ -136,9 +136,9 @@ class Zabbix(Adapter):
         macs: list[str] = []
         if isinstance(inventory, dict):
             for key in ("macaddress_a", "macaddress_b"):
-                mac = norm_mac(str(inventory.get(key) or ""))
-                if mac and mac not in macs:
-                    macs.append(mac)
+                for mac in macs_in(str(inventory.get(key) or "")):
+                    if mac not in macs:
+                        macs.append(mac)
         monitored = str(host.get("status")) == "0"
         return Record(
             system=self.name,
