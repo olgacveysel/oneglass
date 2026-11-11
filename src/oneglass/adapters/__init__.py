@@ -10,6 +10,7 @@ from . import (  # noqa: F401
     manual,
     netbox,
     prometheus,
+    proxmox,
     wazuh,
     xen_orchestra,
     zabbix,

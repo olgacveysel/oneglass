@@ -49,6 +49,15 @@ systems:
   #             username: oneglass, password_env: XO_PASSWORD}
 
   # Prometheus: one system per scrape job, e.g. node_exporter and mysqld_exporter.
+  # Proxmox VE 8 or 9, with an API token (user and token both with PVEAuditor on /). The token
+  # variable holds USER@REALM!TOKENID=SECRET. Proxmox VE 8 gives no guest-agent IPs to it.
+  # pve:
+  #   type: proxmox
+  #   options:
+  #     url: https://pve1.example.net:8006       # any node of the cluster
+  #     ca_file: /etc/oneglass/pve-root-ca.pem   # from /etc/pve/pve-root-ca.pem on a node
+  #     token_env: PVE_TOKEN
+
   # prom-node:  {type: prometheus, options: {url: "http://prometheus.example.net:9090", job: node}}
   # prom-mysql: {type: prometheus, options: {url: "http://prometheus.example.net:9090", job: mysql}}
 

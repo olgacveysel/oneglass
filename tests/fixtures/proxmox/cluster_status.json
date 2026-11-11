@@ -1,0 +1,6 @@
+{"data": [
+  {"type": "cluster", "id": "cluster", "name": "pve-cluster", "nodes": 3, "quorate": 1, "version": 7},
+  {"type": "node", "id": "node/pve1", "name": "pve1", "ip": "203.0.113.1", "online": 1, "local": 1, "nodeid": 1},
+  {"type": "node", "id": "node/pve2", "name": "pve2", "ip": "203.0.113.2", "online": 1, "local": 0, "nodeid": 2},
+  {"type": "node", "id": "node/pve3", "name": "pve3", "ip": "203.0.113.3", "online": 0, "local": 0, "nodeid": 3}
+]}

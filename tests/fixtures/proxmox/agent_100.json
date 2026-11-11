@@ -1,0 +1,7 @@
+{"data": {"result": [
+  {"name": "lo", "hardware-address": "00:00:00:00:00:00", "ip-addresses": [{"ip-address": "127.0.0.1", "ip-address-type": "ipv4", "prefix": 8}]},
+  {"name": "eth0", "hardware-address": "bc:24:11:aa:00:11", "ip-addresses": [
+    {"ip-address": "192.0.2.11", "ip-address-type": "ipv4", "prefix": 24},
+    {"ip-address": "2001:db8::11", "ip-address-type": "ipv6", "prefix": 64},
+    {"ip-address": "fe80::be24:11ff:feaa:11", "ip-address-type": "ipv6", "prefix": 64}]}
+]}}

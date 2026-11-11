@@ -39,3 +39,6 @@ names and documentation-only addresses (192.0.2.0/24, 203.0.113.0/24, 2001:db8::
 - `zabbix/`: Zabbix JSON-RPC API `host.get` with interfaces, inventory, host groups and tags, and
   its error envelope, shaped after https://www.zabbix.com/documentation/7.0/en/manual/api
   (November 2026; the docs give no combined example, so it is put together from the object pages).
+- `proxmox/`: Proxmox VE API (`cluster/resources?type=vm`, guest configs, guest agent
+  `network-get-interfaces` and its errors, container `interfaces` in the Proxmox VE 8 shape,
+  `cluster/status`), shaped after the API viewer, the wiki and the Proxmox sources (November 2026).
