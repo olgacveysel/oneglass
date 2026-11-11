@@ -85,6 +85,16 @@ systems:
   #     password_env: ICINGA_PASSWORD
   #     groups: [linux-servers]                  # only machines, not website or switch checks
 
+  # Zabbix 7.0 or later, with an API token whose user role allows only host.get (API methods:
+  # Allow list) and whose user group has Read on the host groups to check.
+  # zabbix:
+  #   type: zabbix
+  #   options:
+  #     url: https://zabbix.example.net          # the frontend, without api_jsonrpc.php
+  #     token_env: ZABBIX_TOKEN
+  #     groups: [Linux servers]                  # only machines, not switches or web checks
+  # A rule for it: {id: zabbix-agent, require: {system: zabbix, state: [available]}}
+
 # Optional: map odd names in other systems to the name the source uses. `oneglass suggest`
 # proposes these from the latest check; read them, then copy what is right here.
 aliases: {}
