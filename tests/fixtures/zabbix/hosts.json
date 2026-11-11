@@ -1,0 +1,49 @@
+{
+  "jsonrpc": "2.0",
+  "result": [
+    {
+      "hostid": "10501", "host": "web-01.example.net", "name": "Web 01 (shop)",
+      "status": "0", "maintenance_status": "0", "flags": "0", "active_available": "0",
+      "interfaces": [
+        {"type": "1", "ip": "192.0.2.11", "dns": "web-01.internal.example.net", "available": "1"},
+        {"type": "2", "ip": "192.0.2.11", "dns": "", "available": "0"}
+      ],
+      "inventory": {"macaddress_a": "BC:24:11:AA:00:11", "macaddress_b": "see rack label"},
+      "hostgroups": [{"groupid": "2", "name": "Linux servers"}],
+      "tags": [{"tag": "env", "value": "prod"}, {"tag": "web", "value": ""}]
+    },
+    {
+      "hostid": "10502", "host": "db-01", "name": "db-01.example.net",
+      "status": "0", "maintenance_status": "1", "flags": "4", "active_available": "2",
+      "interfaces": [{"type": "1", "ip": "192.0.2.21", "dns": "", "available": "0"}],
+      "inventory": [],
+      "hostgroups": [{"groupid": "2", "name": "Linux servers"}, {"groupid": "7", "name": "Databases"}],
+      "tags": []
+    },
+    {
+      "hostid": "10503", "host": "app-02", "name": "app-02",
+      "status": "0", "maintenance_status": "0", "flags": "0", "active_available": "1",
+      "interfaces": [{"type": "1", "ip": "192.0.2.31", "dns": "", "available": "2"}],
+      "inventory": {"macaddress_a": "", "macaddress_b": ""},
+      "hostgroups": [{"groupid": "2", "name": "Linux servers"}],
+      "tags": []
+    },
+    {
+      "hostid": "10504", "host": "old-01", "name": "old-01",
+      "status": "1", "maintenance_status": "0", "flags": "0", "active_available": "0",
+      "interfaces": [{"type": "1", "ip": "192.0.2.41", "dns": "", "available": "2"}],
+      "inventory": [],
+      "hostgroups": [{"groupid": "2", "name": "Linux servers"}],
+      "tags": []
+    },
+    {
+      "hostid": "10505", "host": "switch-01", "name": "switch-01",
+      "status": "0", "maintenance_status": "0", "flags": "0", "active_available": "0",
+      "interfaces": [{"type": "2", "ip": "198.51.100.2", "dns": "", "available": "2"}],
+      "inventory": [],
+      "hostgroups": [{"groupid": "9", "name": "Network"}],
+      "tags": []
+    }
+  ],
+  "id": 1
+}

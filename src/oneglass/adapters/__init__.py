@@ -12,6 +12,7 @@ from . import (  # noqa: F401
     prometheus,
     wazuh,
     xen_orchestra,
+    zabbix,
 )
 from .base import REGISTRY, Adapter, AdapterError, register
 

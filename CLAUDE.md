@@ -180,7 +180,7 @@ docs/ROADMAP.md  milestones
 7. Add the system to `oneglass.example.yaml` comments and to README's supported list.
 
 Done: `hetzner-cloud`, `hetzner-robot`, `icinga2`, `xen-orchestra`, `harvester`, `prometheus`,
-`wazuh`, `itop`, `atlassian-assets` and `netbox` (their module docstrings record what was
+`wazuh`, `itop`, `atlassian-assets`, `netbox` and `zabbix` (their module docstrings record what was
 checked and when). Each was built from the system's current official docs, read first; do the
 same for every new adapter. NetBox notes, checked against its docs and source (4.7) in 2026:
 - NetBox: `/api/virtualization/virtual-machines/` and `/api/dcim/devices/` (trailing slash, or a
@@ -189,6 +189,11 @@ same for every new adapter. NetBox notes, checked against its docs and source (4
   capped at 1000 silently. Use `fields=` (4.0+) for light answers; never pin a version in `Accept`
   (406). Device `name` can be null; VM names are unique per cluster only; the role field is `role`;
   MACs are separate objects since 4.2; no UUID field (custom field). Target 4.2 and later.
+- Zabbix (7.0 docs, 2026): JSON-RPC POST to `<frontend>/api_jsonrpc.php`; errors come as an
+  `error` object in a 200, always check the body. Token in `Authorization: Bearer` (6.4+); the
+  `auth` property is gone in 7.2, `selectGroups` too (use `selectHostGroups`). Values are strings.
+  No offset paging: one host.get. Agent availability is per interface (`available`), plus the
+  host's `active_available` for active checks; `status` 1 is disabled, `flags` 4 discovered.
 
 ## Conventions
 
@@ -207,7 +212,8 @@ installed on servers. No SaaS component.
 ## Current milestone
 
 See `docs/ROADMAP.md`. M1, real read-only adapters: Hetzner Cloud, Hetzner Robot, Icinga 2, Xen
-Orchestra (XCP-ng), Harvester, Prometheus, Wazuh, iTop, Atlassian Assets and NetBox are done,
-with `oneglass show`, Prometheus metrics output and a hand-written machines list (`manual`).
+Orchestra (XCP-ng), Harvester, Prometheus, Wazuh, iTop, Atlassian Assets, NetBox and Zabbix are
+done, with `oneglass show`, Prometheus metrics output and a hand-written machines list
+(`manual`).
 M2's web view (`oneglass serve`, HTMX filters, alias suggestions) is done. Next: the first run
 on the real systems whenever the accounts are ready.

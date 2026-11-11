@@ -6,8 +6,8 @@
 <p align="center">One view of what's covered, and what's missing.</p>
 
 > **Status: pre-alpha.** The first real adapters (Hetzner Cloud, Hetzner Robot, Icinga 2, Xen
-> Orchestra, Harvester, Prometheus, Wazuh, iTop, Atlassian Assets, NetBox, and a hand-written
-> machines list) are tested against answers shaped after their documentation, not yet against
+> Orchestra, Harvester, Prometheus, Wazuh, iTop, Atlassian Assets, NetBox, Zabbix, and a
+> hand-written machines list) are tested against answers shaped after their documentation, not yet against
 > live systems. The first live run is next, see [docs/ROADMAP.md](docs/ROADMAP.md).
 
 Every new server has to be added to a handful of tools: your inventory (NetBox, a CMDB), monitoring,
@@ -144,6 +144,7 @@ Every system can be the source of truth or one of the systems checked against it
 | `hetzner-cloud` | Hetzner Cloud, one project | cloud servers: name, IPs, private MACs, status, labels | API token with **Read** permission |
 | `hetzner-robot` | Hetzner Robot | dedicated servers: name, IPs, status, cancelled | webservice user and password (cannot be made read-only; see the adapter's docs) |
 | `icinga2` | Icinga 2 | hosts: name, address, state (up, down, unreachable, pending), groups | API user with only `objects/query/Host` (read-only) |
+| `zabbix` | Zabbix 7.0 and later | hosts: name, visible name, interface IPs and DNS names, inventory MACs, state (available, unavailable, unknown, disabled), maintenance, groups, tags | API token of a user whose role allows only `host.get`, with Read on the host groups |
 | `netbox` | NetBox 4.2 and later | virtual machines and devices: name, primary IPs, DNS names, status, site, role, tenant, platform, tags; a UUID custom field if you keep one; NetBox filters | a token without write rights, whose user may only view VMs, devices and IP addresses |
 | `xen-orchestra` | XCP-ng, through Xen Orchestra (XOA) | VMs of every pool: name, UUID, IPs (guest tools), MACs, power state, pool, tags | user with the built-in **Read only** role (XOA: Essential+ bundle) |
 | `harvester` | SUSE Harvester | VMs of the cluster: name, hostname, firmware UUID, IPs (guest agent), MACs, status, labels | ServiceAccount token that may only get and list VMs |
