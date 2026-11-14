@@ -47,6 +47,7 @@ uv run oneglass show wazuh --demo  # what one system returns, without rules or m
 uv run oneglass serve --demo     # the web view on http://127.0.0.1:8080
 uv run oneglass suggest --demo   # aliases and domain mappings to copy into the config
 uv run oneglass doctor --demo    # every system read once: works, cannot be read, or empty
+uv run oneglass collect -c oneglass.example.yaml   # doctor + check in one Markdown file
 ```
 
 All four checks (pytest, ruff check, ruff format, mypy) must pass before any change is finished.
@@ -106,6 +107,7 @@ src/oneglass/
   metrics.py     the report as Prometheus text format (check --format prometheus, /metrics)
   suggest.py     aliases and domain mappings to propose (oneglass suggest, the web view)
   doctor.py      diagnose(): every system read once, 4 at a time (oneglass doctor)
+  collect.py     collect(): doctor, a check and warnings as Markdown, secrets masked
   web/           oneglass serve: FastAPI + Jinja2, server-rendered HTML; htmx (static/) for filters
     checker.py   Checker: a check every interval and on Check now, the latest Snapshot
     app.py       create_app(): the pages (overview, machines, machine, findings, orphans),

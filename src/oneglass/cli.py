@@ -199,6 +199,27 @@ def doctor(
     raise typer.Exit(code=1 if lines or any(r.level == "warning" for r in results) else 0)
 
 
+@app.command()
+def collect(
+    config: Annotated[Path, typer.Option("--config", "-c", help="Config file (YAML).")],
+    output: Annotated[Path, typer.Option("--output", "-o", help="Markdown file to write.")] = Path(
+        "oneglass-report.md"
+    ),
+) -> None:
+    """Run doctor and a check, and write everything about it to one Markdown file to send to
+    whoever helps with the setup: versions, the config without where secrets are kept, doctor's
+    table, every gap, orphans, suggestions and warnings. Known secrets are masked. Exit 0 even
+    when systems fail: the file says what failed."""
+    from .collect import collect as build
+
+    typer.echo("reading every system twice (doctor, then a check); this can take a while", err=True)
+    _emit(build(config), output)
+    typer.echo(
+        f"wrote {output}. Read it before sending it: it names machines, IPs and system addresses.",
+        err=True,
+    )
+
+
 def _count(n: int, noun: str) -> str:
     return f"{n} {noun}" if n == 1 else f"{n} {noun}s"
 
