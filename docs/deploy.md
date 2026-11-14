@@ -111,8 +111,19 @@ good). It is private like the repository, so the server needs a token to pull it
 3. Check the config with it before running the web view (the group number is explained below):
 
    ```bash
-   sudo docker run --rm -v /etc/oneglass:/etc/oneglass:ro --group-add 998      ghcr.io/olgacveysel/oneglass:main doctor --config /etc/oneglass/oneglass.yaml
+   sudo docker run --rm -v /etc/oneglass:/etc/oneglass:ro --group-add 998 \
+     ghcr.io/olgacveysel/oneglass:main doctor --config /etc/oneglass/oneglass.yaml
    ```
+
+To send someone everything about a run (versions, the config without where secrets are
+kept, doctor's table, every gap, orphans, warnings; known secrets masked), write it to
+`/tmp/oneglass-report.md`, which the container sees as `/out`:
+
+```bash
+sudo docker run --rm -v /etc/oneglass:/etc/oneglass:ro -v /tmp:/out --group-add 998 \
+  ghcr.io/olgacveysel/oneglass:main collect --config /etc/oneglass/oneglass.yaml \
+  --output /out/oneglass-report.md
+```
 
 To update, pull again and restart (`docker compose pull && docker compose up -d`). To stay on
 one version, use a `sha-` tag instead of `main`; the package page on GitHub lists them. Without

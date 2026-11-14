@@ -38,6 +38,9 @@ example while you set it up, use `oneglass show <system>`: `uv run oneglass show
 Before the first real run, `oneglass doctor --config oneglass.yaml` reads every system once and
 says which work, which cannot be read and why, and which answered with nothing at all (often an
 account that may not see anything), and lists the `CHANGE-ME` placeholders left in the config.
+`oneglass collect --config oneglass.yaml` writes all of that and a check's results to one
+Markdown file (`oneglass-report.md`) to read and send to whoever helps with the setup; it
+masks every secret Oneglass can find, but keeps machine names and IPs.
 
 It works in cron and CI: exit code `0` means no gaps, `1` means gaps were found, and `2` means the
 run could not complete (a config error, a system that could not be read, or nothing to check).
