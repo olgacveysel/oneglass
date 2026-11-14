@@ -1,6 +1,7 @@
 # Importing an adapter module registers its adapter.
 from . import (  # noqa: F401
     atlassian_assets,
+    backup_file,
     demo,
     harvester,
     hetzner_cloud,

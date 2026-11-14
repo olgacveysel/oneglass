@@ -26,6 +26,7 @@ EMPTY = (
 )
 EMPTY_BY_TYPE = {  # where an empty answer has a plainer cause
     "manual": "the machines file lists no machines yet",
+    "backup-file": "the backup file lists no machines",
 }
 
 

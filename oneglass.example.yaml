@@ -104,6 +104,13 @@ systems:
   #     groups: [Linux servers]                  # only machines, not switches or web checks
   # A rule for it: {id: zabbix-agent, require: {system: zabbix, state: [available]}}
 
+  # Backups: a JSON or YAML file the backup tool writes after every run, with each
+  # machine's last good backup (see backups.example.json and the backup_file adapter).
+  # backups:
+  #   type: backup-file
+  #   options: {file: backups.json, max_age_hours: 26}
+  # A rule for it: {id: backed-up, skip: [test-*], require: {system: backups, state: fresh}}
+
 # Optional: map odd names in other systems to the name the source uses. `oneglass suggest`
 # proposes these from the latest check; read them, then copy what is right here.
 aliases: {}
