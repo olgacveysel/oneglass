@@ -8,7 +8,8 @@ adapters with planted gaps, tests, strict typing.
 
 ## M1: first real adapters (read-only)
 Done: Hetzner Cloud, Hetzner Robot, Icinga 2, Xen Orchestra (XCP-ng), Harvester, Prometheus,
-Wazuh, iTop, Atlassian Assets (Jira Cloud), NetBox (4.2 and later), Zabbix (7.0 and later) and Proxmox VE (8 and 9), tested against answers
+Wazuh, iTop, Atlassian Assets (Jira Cloud), NetBox (4.2 and later), Zabbix (7.0 and later), Proxmox VE (8 and 9) and backup freshness
+from a file any backup tool can write (`backup-file`), tested against answers
 shaped after their docs; the first run on live systems is still to come. Several systems can be
 the source together. Also done: `oneglass show` to set up one system at a time, `oneglass
 doctor` to check them all before the first run, Prometheus metrics output (`--format prometheus
@@ -38,7 +39,7 @@ Done: a ready Grafana dashboard (grafana/oneglass.json, Grafana 12 and newer) an
 (grafana/alerts.yaml); a Dockerfile, and `compose.yaml` with Oneglass, Prometheus and Grafana on
 the demo data, so `docker compose up` works with no real systems; the image, published to
 ghcr.io (private) on every merge to main once CI has seen it start. Next: more sources and
-targets (libvirt, backup freshness).
+targets (libvirt).
 
 ## M4: community
 Plugin entry points so third parties can ship adapters. Contributor guide. Optional: results from a

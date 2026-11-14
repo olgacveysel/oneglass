@@ -46,7 +46,14 @@ class Rule(BaseModel):
     description: str = ""
     # {"role": ["prod"], "status": ["active"]}: all keys must match an attribute of the source asset
     applies_to: dict[str, list[str]] = Field(default_factory=dict)
+    # machine names the rule leaves out, with wildcards: [test-*, build-*]
+    skip: list[str] = Field(default_factory=list)
     require: Requirement
+
+    @field_validator("skip", mode="before")
+    @classmethod
+    def _listify_skip(cls, value: Any) -> Any:
+        return _as_str_list(value)
 
     @field_validator("applies_to", mode="before")
     @classmethod
@@ -59,7 +66,10 @@ class Rule(BaseModel):
 def applies(rule: Rule, asset: Record) -> bool:
     """Every key must match. `name` is the machine's own name; any other key an attribute, and
     an asset without that attribute does not match. Values compare case-insensitively, and * and
-    ? are wildcards: name: "db*" matches db-01 and DB-02.example.net."""
+    ? are wildcards: name: "db*" matches db-01 and DB-02.example.net. A machine whose name
+    matches a pattern in skip is left out."""
+    if rule.skip and _matches(asset.name, rule.skip):
+        return False
     for key, allowed in rule.applies_to.items():
         values: list[object]
         if key == "name":
@@ -109,7 +119,7 @@ def evaluate_rule(rule: Rule, asset: Record, result: SystemResult) -> Finding:
             system=system,
             asset=asset.name,
             asset_id=asset.native_id,
-            detail=f"{system} reports '{seen}', wanted: {', '.join(wanted)}",
+            detail=f"{system} reports '{seen}'{_notes(matches)}, wanted: {', '.join(wanted)}",
             matched_by=matches[0].reason,
         )
     ambiguous = result.ambiguous_for.get(asset.native_id, [])
@@ -130,6 +140,15 @@ def evaluate_rule(rule: Rule, asset: Record, result: SystemResult) -> Finding:
         asset_id=asset.native_id,
         detail=f"no record in {system}",
     )
+
+
+def _notes(matches: list[Match]) -> str:
+    """What a system says about the state, in its own words: the `note` attribute (backup
+    file: "last good backup 2 days 4 h ago")."""
+    notes = sorted(
+        {str(m.record.attributes["note"]) for m in matches if "note" in m.record.attributes}
+    )
+    return f" ({'; '.join(notes)})" if notes else ""
 
 
 def ambiguous_detail(system: str, matches: list[Match]) -> str:

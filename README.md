@@ -7,7 +7,7 @@
 
 > **Status: pre-alpha.** The first real adapters (Hetzner Cloud, Hetzner Robot, Icinga 2, Xen
 > Orchestra, Harvester, Prometheus, Wazuh, iTop, Atlassian Assets, NetBox, Zabbix, Proxmox
-> VE, and a hand-written machines list) are tested against answers shaped after their documentation, not yet against
+> VE, a backup file, and a hand-written machines list) are tested against answers shaped after their documentation, not yet against
 > live systems. The first live run is next, see [docs/ROADMAP.md](docs/ROADMAP.md).
 
 Every new server has to be added to a handful of tools: your inventory (NetBox, a CMDB), monitoring,
@@ -125,6 +125,8 @@ contact point. The Compose demo loads them; Alerting → Alert rules shows them 
    then short hostname). When a record could be several machines, or its evidence contradicts
    itself (the name says one machine, the IP another), it is reported as ambiguous, never guessed.
 3. **Rules** say what must be true, e.g. "every production machine has an active Wazuh agent".
+   `applies_to` picks the machines (by attributes, or `name` with wildcards), and `skip`
+   leaves some out by name: `skip: [test-*]` for machines that are not backed up on purpose.
 4. **Findings** list what is missing, unhealthy, ambiguous or orphaned.
 
 **When systems name a machine differently**, Oneglass suggests what to add to the config, and
@@ -153,12 +155,19 @@ Every system can be the source of truth or one of the systems checked against it
 | `wazuh` | Wazuh server API | agents: name, IP (not shared NAT addresses), status (active, disconnected, never_connected, pending), groups | API user with the built-in `agents_readonly` role |
 | `atlassian-assets` | Atlassian Assets (Jira Cloud) | objects an AQL query selects (default: servers and VMs): name, hostname, IPs, MACs, status; attribute names configurable | Atlassian account email and API token; the Object schema users role on the schema |
 | `itop` | iTop | CIs of virtual machines (or other classes): name, management IP, status (production, implementation, stock, obsolete), organization | user with REST Services User plus a read-only profile, or a personal token |
+| `backup-file` | any backup tool that writes a small JSON or YAML file | per machine, when the last good backup ended: fresh, stale (older than `max_age_hours`, default 26) or never; a file the tool stopped writing is an error | none; the tool writes the file ([backups.example.json](backups.example.json)) |
 | `manual` | machines listed by hand | a YAML file of machines no platform reports (physical servers): name, kind, IPs, MACs, UUIDs, running, attributes | none; keep the file in git |
 | `demo-*` | built-in demo data | made-up machines with planted gaps | none |
 
 Physical servers, or VMs on a platform Oneglass does not read, go in a machines file
 ([machines.example.yaml](machines.example.yaml)) that is part of the source:
 `source: [harvester, xcpng, hcloud, manual]`. Every rule then checks them like any VM.
+
+**Backups** of a tool Oneglass cannot read directly: let the tool (or a script after it)
+write a small file after every run, JSON or YAML, with each machine's last good backup
+([backups.example.json](backups.example.json)); the `backup-file` system reads it, and a
+rule `{system: backups, state: [fresh]}` reports machines whose backup is stale or missing,
+with its age.
 
 Credentials always come from an environment variable
 (`token_env`, `password_env`) or a file (`token_file`, `password_file`), never from the config.

@@ -180,7 +180,7 @@ docs/ROADMAP.md  milestones
 7. Add the system to `oneglass.example.yaml` comments and to README's supported list.
 
 Done: `hetzner-cloud`, `hetzner-robot`, `icinga2`, `xen-orchestra`, `harvester`, `prometheus`,
-`wazuh`, `itop`, `atlassian-assets`, `netbox`, `zabbix` and `proxmox` (their module docstrings record what was
+`wazuh`, `itop`, `atlassian-assets`, `netbox`, `zabbix`, `proxmox` and `backup-file` (their module docstrings record what was
 checked and when). Each was built from the system's current official docs, read first; do the
 same for every new adapter. NetBox notes, checked against its docs and source (4.7) in 2026:
 - NetBox: `/api/virtualization/virtual-machines/` and `/api/dcim/devices/` (trailing slash, or a
