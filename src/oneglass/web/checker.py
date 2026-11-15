@@ -113,7 +113,13 @@ class Checker:
 
     def _loop(self) -> None:
         while not self._stop.is_set():
-            self.check()
+            try:
+                self.check()
+            except Exception as exc:  # check() catches what a run raises; this is the rest
+                log.exception("check failed unexpectedly")
+                error = f"unexpected error: {describe(exc)}"
+                # without this the page would say Checking... until the process ends
+                self._finish(replace(self.snapshot, error=error, failed_at=self._clock()))
             self._wake.wait(self.interval)
             self._wake.clear()
 

@@ -47,25 +47,8 @@ jobs:
           tags: oneglass:ci
           cache-from: type=gha
           cache-to: type=gha,mode=max
-      # the image must start, not only build: the demo finds its planted gaps (exit 1; 0 would
-      # mean none were found, 2 that it could not run)
-      - name: check --demo in the image
-        run: |
-          set +e
-          docker run --rm oneglass:ci check --demo > /dev/null
-          code=$?
-          echo "exit code $code"
-          test "$code" -eq 1
-      - name: serve --demo in the image becomes healthy
-        run: |
-          docker run -d --name oneglass --health-interval 2s oneglass:ci serve --demo --host 0.0.0.0
-          for _ in $(seq 30); do
-            state=$(docker inspect -f '{{.State.Health.Status}}' oneglass)
-            [ "$state" = healthy ] && exit 0
-            [ "$(docker inspect -f '{{.State.Running}}' oneglass)" = true ] || break
-            sleep 2
-          done
-          echo "not healthy: $state"; docker logs oneglass; exit 1
+      # the image must start, not only build
+      - run: sh docker/smoke-test.sh oneglass:ci
       - run: docker compose config --quiet
 
   publish:
@@ -92,10 +75,15 @@ jobs:
           tags: |
             type=raw,value=main
             type=sha,prefix=sha-
+      # built from the cache the docker job filled, then tested again: what is pushed is exactly
+      # the image that passed the smoke test
       - uses: docker/build-push-action@v7.4.0
         with:
           context: .
-          push: true
+          push: false
+          load: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
+      - run: sh docker/smoke-test.sh "ghcr.io/${{ github.repository }}:main"
+      - run: docker push --all-tags "ghcr.io/${{ github.repository }}"

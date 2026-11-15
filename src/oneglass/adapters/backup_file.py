@@ -45,26 +45,15 @@ skip: [test-*] in the rule.
 
 from __future__ import annotations
 
-import json
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-import yaml
-from pydantic import (
-    AwareDatetime,
-    BaseModel,
-    ConfigDict,
-    Field,
-    ValidationError,
-    field_validator,
-    model_validator,
-)
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
-from ..config import describe_errors, describe_yaml_error, parse_yaml, secret_keys
-from ..matching import norm_ip, norm_mac
 from ..models import AttrValue, Record
 from .base import Adapter, AdapterError, parse_options, register
+from .files import IpList, MacList, load_file, unique_names
 
 FUTURE = timedelta(hours=1)  # clocks differ a little; more than this is a wrong timezone
 
@@ -86,24 +75,10 @@ class Backup(BaseModel):
     name: str = Field(min_length=1)
     last_success: AwareDatetime | None
     hostnames: list[str] = Field(default_factory=list)
-    ips: list[str] = Field(default_factory=list)
-    macs: list[str] = Field(default_factory=list)
+    ips: IpList = Field(default_factory=list)
+    macs: MacList = Field(default_factory=list)
     uuids: list[str] = Field(default_factory=list)
     attributes: dict[str, AttrValue] = Field(default_factory=dict)
-
-    @field_validator("ips")
-    @classmethod
-    def _ips(cls, ips: list[str]) -> list[str]:
-        if not all(norm_ip(ip) for ip in ips):
-            raise ValueError("not an IP address")
-        return ips
-
-    @field_validator("macs")
-    @classmethod
-    def _macs(cls, macs: list[str]) -> list[str]:
-        if not all(norm_mac(mac) for mac in macs):
-            raise ValueError("not a MAC address")
-        return macs
 
 
 class BackupsFile(BaseModel):
@@ -114,11 +89,7 @@ class BackupsFile(BaseModel):
 
     @model_validator(mode="after")
     def _unique_names(self) -> BackupsFile:
-        seen: set[str] = set()
-        for machine in self.machines:
-            if machine.name.lower() in seen:
-                raise ValueError(f"machine '{machine.name}' is listed twice")
-            seen.add(machine.name.lower())
+        unique_names(machine.name for machine in self.machines)
         return self
 
 
@@ -176,37 +147,14 @@ class BackupFile(Adapter):
         )
 
     def _read(self) -> BackupsFile:
-        path = self.settings.file
-        try:
-            text = path.read_text(encoding="utf-8-sig")
-            data = json.loads(text) if path.suffix.lower() == ".json" else parse_yaml(text)
-        except OSError as exc:
-            why = exc.strerror or type(exc).__name__
-            raise AdapterError(self.name, f"cannot read the backup file {path}: {why}") from exc
-        except UnicodeDecodeError as exc:
-            raise AdapterError(self.name, f"{path} is not UTF-8 text; save it as UTF-8") from exc
-        except json.JSONDecodeError as exc:  # the position only: the line could hold anything
-            raise AdapterError(
-                self.name,
-                f"cannot parse {path}: {exc.msg} at line {exc.lineno}, column {exc.colno}",
-            ) from exc
-        except yaml.YAMLError as exc:
-            raise AdapterError(
-                self.name, f"cannot parse {path}: {describe_yaml_error(exc)}"
-            ) from exc
-        if data is None:
-            raise AdapterError(self.name, f"{path} is empty")
-        secrets = secret_keys(data)
-        if secrets:
-            raise AdapterError(
-                self.name,
-                f"{path}: {', '.join(secrets)} looks like a secret; secrets never go in this file",
-            )
-        try:
-            return BackupsFile.model_validate(data)
-        except ValidationError as exc:
-            problems = "; ".join(line.strip() for line in describe_errors(exc).splitlines())
-            raise AdapterError(self.name, f"invalid backup file {path}: {problems}") from exc
+        return load_file(
+            self.name,
+            self.settings.file,
+            BackupsFile,
+            what="backup file",
+            empty="",
+            json_by_suffix=True,
+        )
 
 
 def _age(age: timedelta) -> str:
