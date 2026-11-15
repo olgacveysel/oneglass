@@ -210,6 +210,8 @@ def test_every_vm_platform_together_against_icinga(caplog: pytest.LogCaptureFixt
         ("in-assets", "backend-02.example.net", Status.MISSING),
         ("in-assets", "backup-srv-01.example.net", Status.MISSING),
         ("in-assets", "legacy-vm-07", Status.MISSING),
-        # mysql-exporter: every database VM in the fixtures is stopped, so none is required
+        # mysql-exporter: every database VM in the fixtures is stopped, so none is required,
+        # and the run says that the rule checked nothing
+        ("unused-rule", "", Status.UNAVAILABLE),
     }
     assert "two sources" not in caplog.text

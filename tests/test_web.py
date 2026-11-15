@@ -25,7 +25,9 @@ def call(app: FastAPI, method: str, path: str, **kwargs: Any) -> httpx.Response:
 
     async def go() -> httpx.Response:
         transport = httpx.ASGITransport(app=app)
-        async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
+        async with httpx.AsyncClient(
+            transport=transport, base_url="http://localhost:8080"
+        ) as client:
             return await client.request(method, path, **kwargs)
 
     return asyncio.run(go())

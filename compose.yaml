@@ -14,7 +14,8 @@ services:
     build: .
     # Inside its container it must listen on every address to be reachable at all, so it warns
     # that it has no login; the port is published on 127.0.0.1 only
-    command: ["serve", "--demo", "--host", "0.0.0.0"]
+    # Prometheus asks for it by its service name: a host name it must answer to
+    command: ["serve", "--demo", "--host", "0.0.0.0", "--allowed-host", "oneglass"]
     ports:
       - "127.0.0.1:${ONEGLASS_PORT:-8080}:8080"
     read_only: true

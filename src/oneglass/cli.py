@@ -213,9 +213,10 @@ def collect(
     from .collect import collect as build
 
     typer.echo("reading every system twice (doctor, then a check); this can take a while", err=True)
-    _emit(build(config), output)
+    _emit(build(config), output, private=True)
     typer.echo(
-        f"wrote {output}. Read it before sending it: it names machines, IPs and system addresses.",
+        f"wrote {output}, readable by you only. Read it before sending it: it names machines, "
+        "IPs, system addresses and user names.",
         err=True,
     )
 
@@ -267,6 +268,14 @@ def serve(
             "strips it)."
         ),
     ] = "",
+    allowed_host: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--allowed-host",
+            help="A host name the web view answers to besides localhost and 127.0.0.1, e.g. "
+            "the reverse proxy's name; repeat for more.",
+        ),
+    ] = None,
     debug: Annotated[bool, typer.Option("--debug", help="Show full tracebacks of errors.")] = False,
 ) -> None:
     """Serve the web view: a check every --interval minutes, and a Check now button."""
@@ -290,7 +299,8 @@ def serve(
     typer.echo(
         f"Oneglass on http://{shown}:{port}{prefix}/, a check every {interval} min", err=True
     )
-    uvicorn.run(create_app(checker, url_prefix=prefix), host=host, port=port, server_header=False)
+    web = create_app(checker, url_prefix=prefix, allowed_hosts=allowed_host or [])
+    uvicorn.run(web, host=host, port=port, server_header=False)
 
 
 def _is_loopback(host: str) -> bool:
@@ -311,15 +321,21 @@ def _run(cfg: Config, debug: bool) -> Report:
         _fail(f"internal error: {describe(exc)}", exc if debug else None)
 
 
-def _emit(text: str, output: Path | None) -> None:
+def _emit(text: str, output: Path | None, *, private: bool = False) -> None:
     """Print text, or write it to output in one step: write a temporary file next to it, then
-    rename. A reader such as node_exporter never sees half a file."""
+    rename. A reader such as node_exporter never sees half a file. private: readable by the
+    owner only (0600), from the moment it exists."""
     if output is None:
         typer.echo(text, nl=not text.endswith("\n"))
         return
     temporary = output.with_name(f".{output.name}.tmp")
+    data = (text if text.endswith("\n") else text + "\n").encode("utf-8")
     try:
-        temporary.write_text(text if text.endswith("\n") else text + "\n", encoding="utf-8")
+        temporary.unlink(missing_ok=True)  # a leftover would keep its own permissions
+        mode = 0o600 if private else 0o666  # less what the umask takes away
+        descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, mode)
+        with os.fdopen(descriptor, "wb") as file:
+            file.write(data)
         os.replace(temporary, output)
     except OSError as exc:
         _fail(f"cannot write {output}: {exc.strerror or type(exc).__name__}")

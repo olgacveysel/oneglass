@@ -145,3 +145,10 @@ def test_ci_runs_the_image_before_it_can_be_published() -> None:
     assert "serve --demo" in script and "Health.Status" in script
     build = next(s for s in docker["steps"] if "build-push-action" in s.get("uses", ""))
     assert build["with"]["load"] is True and build["with"]["push"] is False
+
+
+def test_the_demo_answers_to_the_name_prometheus_scrapes() -> None:
+    config = yaml.safe_load((ROOT / "docker" / "prometheus.yml").read_text(encoding="utf-8"))
+    [target] = config["scrape_configs"][0]["static_configs"][0]["targets"]
+    command = services()["oneglass"]["command"]
+    assert command[command.index("--allowed-host") + 1] == target.split(":")[0]

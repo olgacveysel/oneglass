@@ -42,7 +42,8 @@ def collect(path: Path, clock: Callable[[], float] = time.time) -> str:
         f"- Written {time.strftime('%Y-%m-%d %H:%M:%S %z', time.localtime(clock()))}",
         f"- Config: {path.name}",
         "",
-        "Read it before sending it on: it names machines, IPs and system addresses.",
+        "Read it before sending it on: it names machines, IPs, system addresses and user names",
+        "(e.g. an Atlassian account's email); secrets are masked as ***.",
     ]
     secrets: list[str] = []
     with _warnings() as warned:
