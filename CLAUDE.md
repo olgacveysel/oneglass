@@ -118,6 +118,7 @@ src/oneglass/
     http.py      HttpOptions and Api: the read-only HTTP client every HTTP adapter uses
     demo.py      demo adapters with made-up data and planted gaps
     manual.py    machines listed by hand in a YAML file (machines.example.yaml), no HTTP
+    files.py     load_file() and IP/MAC checks shared by the file adapters (manual, backup-file)
 tests/           pytest; mirror the module names
 grafana/         the dashboard (classic JSON, schemaVersion 41), a provisioning example and
                  alert rules (alerts.yaml); tests/test_grafana.py keeps their queries on

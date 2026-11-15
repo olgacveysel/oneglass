@@ -221,6 +221,18 @@ def collect(
     )
 
 
+def main() -> None:
+    """The oneglass command. An error no command handled exits 2 (the run could not
+    complete), not 1, which means gaps were found."""
+    try:
+        app()
+    except (SystemExit, KeyboardInterrupt):
+        raise
+    except Exception as exc:
+        typer.echo(f"error: internal error: {describe(exc)}", err=True)
+        raise SystemExit(2) from exc
+
+
 def _count(n: int, noun: str) -> str:
     return f"{n} {noun}" if n == 1 else f"{n} {noun}s"
 

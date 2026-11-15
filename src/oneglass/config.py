@@ -28,6 +28,8 @@ RESERVED_RULE_IDS = {  # ids of findings the engine makes
     "unused-rule",
 }
 DOMAIN = re.compile(r"[a-z0-9_-]+(\.[a-z0-9_-]+)*")
+# System names and rule ids: they go into ids (<system>/<id>), metric labels and URLs
+NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,62}")
 
 # Keys that hold a secret. Keys ending in _env or _file only say where a secret is, which is fine.
 SECRET_KEYS = {
@@ -140,6 +142,13 @@ class Config(BaseModel):
 
     @model_validator(mode="after")
     def _check_references(self) -> Config:
+        for kind, names in (("system name", self.systems), ("rule id", [r.id for r in self.rules])):
+            for name in names:
+                if not NAME.fullmatch(name):
+                    raise ValueError(
+                        f"{kind} {name!r} must start with a letter or digit and hold only "
+                        "letters, digits, '.', '_' and '-' (at most 63)"
+                    )
         if not self.sources:
             raise ValueError("give at least one source")
         listed: set[str] = set()

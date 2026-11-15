@@ -141,6 +141,8 @@ def create_app(
             return response
         response = await call_next(request)
         response.headers.update(HEADERS)
+        if not request.url.path.startswith("/static/"):  # the proxy strips url_prefix
+            response.headers["Cache-Control"] = "no-store"  # machine names, IPs and gaps
         return response
 
     def page(request: Request, name: str, status_code: int = 200, **context: Any) -> HTMLResponse:

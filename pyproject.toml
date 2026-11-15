@@ -30,7 +30,7 @@ dev = [
 ]
 
 [project.scripts]
-oneglass = "oneglass.cli:app"
+oneglass = "oneglass.cli:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/oneglass"]

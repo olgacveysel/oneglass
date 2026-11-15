@@ -126,7 +126,11 @@ def test_only_main_publishes_the_image_and_only_after_every_check() -> None:
     assert set(publish["needs"]) == set(jobs) - {"publish"}
     assert workflow()["permissions"] == {"contents": "read"}
     for name, job in jobs.items():
-        pushes = [s for s in job["steps"] if s.get("with", {}).get("push") is True]
+        pushes = [
+            s
+            for s in job["steps"]
+            if s.get("with", {}).get("push") is True or "docker push" in s.get("run", "")
+        ]
         writes = job.get("permissions", {}).get("packages") == "write"
         assert (name == "publish") == bool(pushes) == writes, name
 
@@ -137,14 +141,27 @@ def test_every_action_has_an_exact_version() -> None:
         assert re.fullmatch(r"[\w.-]+/[\w.-]+@v\d+\.\d+\.\d+", action), action
 
 
-def test_ci_runs_the_image_before_it_can_be_published() -> None:
-    docker = workflow()["jobs"]["docker"]
-    script = "\n".join(s.get("run", "") for s in docker["steps"])
-    assert "docker run --rm oneglass:ci check --demo" in script
-    assert 'test "$code" -eq 1' in script  # the demo's planted gaps: not 0, not 2
+def runs(job: str) -> list[str]:
+    return [s.get("run", "") for s in workflow()["jobs"][job]["steps"]]
+
+
+def test_ci_smoke_tests_the_image_it_builds_and_the_one_it_pushes() -> None:
+    assert "sh docker/smoke-test.sh oneglass:ci" in runs("docker")
+    publish = runs("publish")
+    smoke = next(i for i, r in enumerate(publish) if "smoke-test.sh" in r)
+    push = next(i for i, r in enumerate(publish) if "docker push" in r)
+    assert smoke < push  # tested, then pushed: the same loaded image
+    for job in ("docker", "publish"):
+        steps = workflow()["jobs"][job]["steps"]
+        build = next(s for s in steps if "build-push-action" in s.get("uses", ""))
+        assert build["with"]["load"] is True and build["with"]["push"] is False
+
+
+def test_the_smoke_test_wants_the_demo_gaps_and_a_healthy_web_view() -> None:
+    script = (ROOT / "docker" / "smoke-test.sh").read_text(encoding="utf-8")
+    assert "check --demo > /dev/null" in script
+    assert '[ "$code" -eq 1 ] || exit 1' in script  # the demo's planted gaps: not 0, not 2
     assert "serve --demo" in script and "Health.Status" in script
-    build = next(s for s in docker["steps"] if "build-push-action" in s.get("uses", ""))
-    assert build["with"]["load"] is True and build["with"]["push"] is False
 
 
 def test_the_demo_answers_to_the_name_prometheus_scrapes() -> None:
