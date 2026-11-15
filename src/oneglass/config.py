@@ -20,7 +20,13 @@ from pydantic import (
 
 from .rules import Rule
 
-RESERVED_RULE_IDS = {"orphan", "unavailable", "ambiguous"}  # ids of findings the engine makes
+RESERVED_RULE_IDS = {  # ids of findings the engine makes
+    "orphan",
+    "unavailable",
+    "ambiguous",
+    "empty-source",
+    "unused-rule",
+}
 DOMAIN = re.compile(r"[a-z0-9_-]+(\.[a-z0-9_-]+)*")
 
 # Keys that hold a secret. Keys ending in _env or _file only say where a secret is, which is fine.

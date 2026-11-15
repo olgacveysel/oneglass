@@ -68,6 +68,10 @@ class HttpOptions(BaseModel):
             parsed = httpx.URL()
         if parsed.scheme not in ("http", "https") or not parsed.host:
             raise ValueError("must start with https:// (or http://) and name a host")
+        if parsed.query or parsed.fragment:
+            raise ValueError(
+                "must not contain ?... or #...; a key there would be stored in the config"
+            )
         if parsed.userinfo:
             raise ValueError(
                 "must not contain a user name or password; use token_env or token_file"

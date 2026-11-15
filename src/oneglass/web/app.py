@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import time
 from collections import Counter
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable, Collection
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated, Any
@@ -55,6 +55,16 @@ CELLS = {
     "na": "–",
 }
 STATUS_LABELS = [status.value for status in Status]
+LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
+
+
+def host_name(header: str) -> str:
+    """The name in a Host header, without port: example.net:8080 -> example.net,
+    [::1]:8080 -> ::1."""
+    header = header.strip().lower()
+    if header.startswith("["):
+        return header[1 : header.find("]")] if "]" in header else ""
+    return header.rsplit(":", 1)[0] if header.count(":") == 1 else header
 
 
 def clock(ts: float | None) -> str:
@@ -84,9 +94,19 @@ def matches(text: str, *values: str) -> bool:
     return not needle or any(needle in value.lower() for value in values)
 
 
-def create_app(checker: Checker, *, url_prefix: str = "", background: bool = True) -> FastAPI:
+def create_app(
+    checker: Checker,
+    *,
+    url_prefix: str = "",
+    background: bool = True,
+    allowed_hosts: Collection[str] = (),
+) -> FastAPI:
     """The web app. url_prefix: the path a reverse proxy serves it under (and strips), e.g.
-    /oneglass. background: start the checker's schedule with the app (tests check by hand)."""
+    /oneglass. background: start the checker's schedule with the app (tests check by hand).
+    allowed_hosts: host names it answers to besides localhost, 127.0.0.1 and ::1, e.g. the
+    reverse proxy's name. Any other Host header gets a 400: without a login of its own, the
+    web view must not answer a page that renamed itself to 127.0.0.1 (DNS rebinding)."""
+    hosts = {*LOCAL_HOSTS, *(h.lower() for h in allowed_hosts)}
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -112,6 +132,13 @@ def create_app(checker: Checker, *, url_prefix: str = "", background: bool = Tru
     async def security_headers(
         request: Request, call_next: Callable[[Request], Awaitable[Response]]
     ) -> Response:
+        if host_name(request.headers.get("host", "")) not in hosts:
+            response: Response = PlainTextResponse(
+                "this host name is not allowed; start oneglass serve with --allowed-host\n",
+                400,
+            )
+            response.headers.update(HEADERS)
+            return response
         response = await call_next(request)
         response.headers.update(HEADERS)
         return response

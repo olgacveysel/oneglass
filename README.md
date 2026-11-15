@@ -131,6 +131,9 @@ contact point. The Compose demo loads them; Alerting → Alert rules shows them 
    `applies_to` picks the machines (by attributes, or `name` with wildcards), and `skip`
    leaves some out by name: `skip: [test-*]` for machines that are not backed up on purpose.
 4. **Findings** list what is missing, unhealthy, ambiguous or orphaned.
+   A source that returned no machines is an error (`empty-source`), and a rule that applies
+   to no machine a warning (`unused-rule`): a check that checked less than it seems never
+   looks clean.
 
 **When systems name a machine differently**, Oneglass suggests what to add to the config, and
 never applies it itself. `uv run oneglass suggest --config oneglass.yaml` (or the web view's

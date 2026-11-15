@@ -157,12 +157,15 @@ def run(config: Config) -> Report:
         results[name] = result
 
     findings = [_unavailable(name, exc, config) for name, exc in failed.items()]
+    # A source that returned nothing would take its machines' gaps with it, silently
+    findings += [_empty_source(name) for name, count in per_source.items() if not count]
     checked: set[str] = set()
     checks = 0
     explained: set[tuple[str, str]] = set()  # (system, asset) a rule reported as ambiguous
     for rule in config.rules:
         if rule.require.system in failed:
             continue  # skipped, not missing: the unavailable finding already says why
+        before = checks
         for asset in sources:
             if not applies(rule, asset):
                 continue
@@ -172,6 +175,8 @@ def run(config: Config) -> Report:
             if finding.status is Status.AMBIGUOUS:
                 explained.add((rule.require.system, asset.native_id))
             findings.append(finding)
+        if checks == before and sources:  # with no machines at all, empty-source says why
+            findings.append(_unused_rule(rule.id, rule.require.system))
 
     orphans = [
         Sighting(system=system, record=record)
@@ -310,6 +315,30 @@ def _why_ambiguous(match: Match, names: dict[str, str]) -> str:
     if match.conflict:
         return match.conflict
     return "could be " + " or ".join(sorted(names[candidate] for candidate in match.candidates))
+
+
+def _empty_source(system: str) -> Finding:
+    return Finding(
+        rule_id="empty-source",
+        status=Status.UNAVAILABLE,
+        severity=Severity.ERROR,
+        system=system,
+        asset="",
+        detail=f"source {system} returned no machines, so none of its machines was checked; "
+        "often an account that may see nothing (oneglass doctor says so too)",
+    )
+
+
+def _unused_rule(rule_id: str, system: str) -> Finding:
+    return Finding(
+        rule_id="unused-rule",
+        status=Status.UNAVAILABLE,
+        severity=Severity.WARNING,
+        system=system,
+        asset="",
+        detail=f"rule {rule_id} applies to no machine, so it checks nothing; "
+        "check its applies_to and skip",
+    )
 
 
 def _unavailable(system: str, exc: Exception, config: Config) -> Finding:

@@ -116,11 +116,14 @@ good). It is private like the repository, so the server needs a token to pull it
    ```
 
 To send someone everything about a run (versions, the config without where secrets are
-kept, doctor's table, every gap, orphans, warnings; known secrets masked), write it to
-`/tmp/oneglass-report.md`, which the container sees as `/out`:
+kept, doctor's table, every gap, orphans, warnings; known secrets masked), write it to a
+folder of your own, which the container sees as `/out`. The file is readable by its owner
+only; it still names machines, IPs and user names, so read it before sending it:
 
 ```bash
-sudo docker run --rm -v /etc/oneglass:/etc/oneglass:ro -v /tmp:/out --group-add 998 \
+mkdir -p ~/oneglass-report
+sudo docker run --rm -v /etc/oneglass:/etc/oneglass:ro -v ~/oneglass-report:/out \
+  --group-add 998 --user "$(id -u)" \
   ghcr.io/olgacveysel/oneglass:main collect --config /etc/oneglass/oneglass.yaml \
   --output /out/oneglass-report.md
 ```
@@ -180,7 +183,7 @@ server {
 
     location / {
         proxy_pass http://127.0.0.1:8080;
-        proxy_set_header Host $host;
+        proxy_set_header Host $host;    # then: oneglass serve --allowed-host oneglass.example.net
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
     }
@@ -199,6 +202,12 @@ location /oneglass/ {
 ```bash
 oneglass serve --config /etc/oneglass/oneglass.yaml --url-prefix /oneglass
 ```
+
+Oneglass answers only to the host names localhost, 127.0.0.1 and ::1, and to those given
+with `--allowed-host` (repeat it for more); any other `Host` header gets a 400. A proxy that
+passes its own name on, as above, needs it: `oneglass serve --config ... --allowed-host
+oneglass.example.net`. Without a login of its own, the web view must not answer a web page
+that pretends to be 127.0.0.1 (DNS rebinding).
 
 For single sign-on (Keycloak, Entra ID, Google), put
 [oauth2-proxy](https://oauth2-proxy.github.io/oauth2-proxy/) or your proxy's OIDC support in
