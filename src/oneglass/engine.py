@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 
 from pydantic import BaseModel, Field, PrivateAttr
@@ -93,6 +94,24 @@ def describe(exc: BaseException) -> str:
     return f"{type(exc).__name__}: {lines[0]}" if lines else type(exc).__name__
 
 
+# Systems read at the same time: a slow or unreachable one holds up no other. A few, not all:
+# some systems are the same server (two Prometheus jobs), and none should see a burst.
+WORKERS = 4
+
+
+def fetch_all(adapters: dict[str, Adapter]) -> dict[str, list[Record] | Exception]:
+    """Every adapter's records, or what stopped it, WORKERS at a time, in the given order."""
+
+    def one(adapter: Adapter) -> list[Record] | Exception:
+        try:
+            return adapter.fetch()
+        except Exception as exc:  # whatever stops one, the others are still read
+            return exc
+
+    with ThreadPoolExecutor(max_workers=WORKERS) as pool:
+        return dict(zip(adapters, pool.map(one, adapters.values()), strict=True))
+
+
 def build_adapters(config: Config) -> dict[str, Adapter]:
     return {name: build_adapter(config, name) for name in config.systems}
 
@@ -112,14 +131,13 @@ def build_adapter(config: Config, name: str) -> Adapter:
 
 
 def run(config: Config) -> Report:
-    adapters = build_adapters(config)
+    fetched = fetch_all(build_adapters(config))  # sources and the others together
     sources: list[Record] = []
     per_source: dict[str, int] = {}
     for name in config.sources:
-        try:
-            records = adapters[name].fetch()
-        except Exception as exc:  # carrying on would hide every gap of this source's machines
-            raise RunError(f"source '{name}' could not be read: {describe(exc)}") from exc
+        records = fetched[name]
+        if isinstance(records, Exception):  # going on would hide its machines' gaps
+            raise RunError(f"source '{name}' could not be read: {describe(records)}") from records
         _check_unique_ids(name, records)
         per_source[name] = len(records)
         sources += [_as_source(name, record) for record in records]
@@ -135,14 +153,13 @@ def run(config: Config) -> Report:
 
     results: dict[str, SystemResult] = {}
     failed: dict[str, Exception] = {}
-    for name, adapter in adapters.items():
+    for name, answer in fetched.items():
         if name in per_source:
             continue
-        try:
-            records = adapter.fetch()
-        except Exception as exc:  # any failure: report the system as unavailable and go on
-            failed[name] = exc
+        if isinstance(answer, Exception):  # report the system as unavailable and go on
+            failed[name] = answer
             continue
+        records = answer
         result = SystemResult()
         for record in records:
             match = matcher.match(record)
