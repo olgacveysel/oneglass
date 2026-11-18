@@ -107,7 +107,7 @@ class BackupFile(Adapter):
         if current - content.written > max_age:
             raise AdapterError(
                 self.name,
-                f"{path} was written {_age(current - content.written)} ago, longer than "
+                f"{path} was written {age_text(current - content.written)} ago, longer than "
                 f"max_age_hours ({self.settings.max_age_hours:g}); check that the backup tool "
                 "still runs and writes it",
             )
@@ -133,7 +133,7 @@ class BackupFile(Adapter):
             state = "fresh" if age <= max_age else "stale"
             attributes["last_success"] = machine.last_success.astimezone(UTC).isoformat()
             attributes["age_hours"] = int(age.total_seconds() // 3600)
-            attributes["note"] = f"last good backup {_age(age)} ago"
+            attributes["note"] = f"last good backup {age_text(age)} ago"
         return Record(
             system=self.name,
             native_id=f"backup:{machine.name}",
@@ -157,7 +157,7 @@ class BackupFile(Adapter):
         )
 
 
-def _age(age: timedelta) -> str:
+def age_text(age: timedelta) -> str:
     """2 days 4 h, 5 h, 40 min."""
     minutes = int(age.total_seconds() // 60)
     if minutes < 60:

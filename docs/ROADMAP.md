@@ -8,7 +8,7 @@ adapters with planted gaps, tests, strict typing.
 
 ## M1: first real adapters (read-only)
 Done: Hetzner Cloud, Hetzner Robot, Icinga 2, Xen Orchestra (XCP-ng), Harvester, Prometheus,
-Wazuh, iTop, Atlassian Assets (Jira Cloud), NetBox (4.2 and later), Zabbix (7.0 and later), Proxmox VE (8 and 9) and backup freshness
+Wazuh, iTop, Atlassian Assets (Jira Cloud), NetBox (4.2 and later), Zabbix (7.0 and later), Proxmox VE (8 and 9), PatchMon (2.1 and later) and backup freshness
 from a file any backup tool can write (`backup-file`), tested against answers
 shaped after their docs; the first run on live systems is still to come. Several systems can be
 the source together. Also done: `oneglass show` to set up one system at a time, `oneglass

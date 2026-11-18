@@ -10,6 +10,7 @@ from . import (  # noqa: F401
     itop,
     manual,
     netbox,
+    patchmon,
     prometheus,
     proxmox,
     wazuh,

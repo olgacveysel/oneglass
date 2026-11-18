@@ -42,3 +42,6 @@ names and documentation-only addresses (192.0.2.0/24, 203.0.113.0/24, 2001:db8::
 - `proxmox/`: Proxmox VE API (`cluster/resources?type=vm`, guest configs, guest agent
   `network-get-interfaces` and its errors, container `interfaces` in the Proxmox VE 8 shape,
   `cluster/status`), shaped after the API viewer, the wiki and the Proxmox sources (November 2026).
+- `patchmon/`: PatchMon integration API `GET /api/v1/api/hosts?include=stats`, shaped after the
+  v2.1.8 source (handler/api_hosts.go, store/host_status.go) and its integration API guide
+  (November 2026): RFC 3339 times without milliseconds, empty strings rather than null.

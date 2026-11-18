@@ -7,7 +7,7 @@
 
 > **Status: pre-alpha.** The first real adapters (Hetzner Cloud, Hetzner Robot, Icinga 2, Xen
 > Orchestra, Harvester, Prometheus, Wazuh, iTop, Atlassian Assets, NetBox, Zabbix, Proxmox
-> VE, a backup file, and a hand-written machines list) are tested against answers shaped after their documentation, not yet against
+> VE, PatchMon, a backup file, and a hand-written machines list) are tested against answers shaped after their documentation, not yet against
 > live systems. The first live run is next, see [docs/ROADMAP.md](docs/ROADMAP.md).
 
 Every new server has to be added to a handful of tools: your inventory (NetBox, a CMDB), monitoring,
@@ -158,6 +158,7 @@ Every system can be the source of truth or one of the systems checked against it
 | `xen-orchestra` | XCP-ng, through Xen Orchestra (XOA) | VMs of every pool: name, UUID, IPs (guest tools), MACs, power state, pool, tags | user with the built-in **Read only** role (XOA: Essential+ bundle) |
 | `harvester` | SUSE Harvester | VMs of the cluster: name, hostname, firmware UUID, IPs (guest agent), MACs, status, labels | ServiceAccount token that may only get and list VMs |
 | `prometheus` | Prometheus (also Thanos, Mimir, Grafana Cloud) | machines scraped by one job (`up{job=...}`): host, up or down | none, basic auth, or a token for a proxy; the query API only reads |
+| `patchmon` | PatchMon 2.1 and later | hosts with a PatchMon agent: name, IP, OS, groups, when the agent last reported: reporting (within `max_age_hours`, default 24), stale or pending (never reported); pending and security updates as attributes | API credential (key and secret) with only the scope **host: get** |
 | `wazuh` | Wazuh server API | agents: name, IP (not shared NAT addresses), status (active, disconnected, never_connected, pending), groups | API user with the built-in `agents_readonly` role |
 | `atlassian-assets` | Atlassian Assets (Jira Cloud) | objects an AQL query selects (default: servers and VMs): name, hostname, IPs, MACs, status; attribute names configurable | Atlassian account email and API token; the Object schema users role on the schema |
 | `itop` | iTop | CIs of virtual machines (or other classes): name, management IP, status (production, implementation, stock, obsolete), organization | user with REST Services User plus a read-only profile, or a personal token |

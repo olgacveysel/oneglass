@@ -1,0 +1,30 @@
+{
+  "hosts": [
+    {
+      "id": "550e8400-e29b-41d4-a716-446655440011", "friendly_name": "web-01",
+      "hostname": "web-01.example.net", "ip": "192.0.2.11",
+      "host_groups": [{"id": "660e8400-e29b-41d4-a716-446655440001", "name": "Production"}],
+      "os_type": "Ubuntu", "os_version": "24.04 LTS", "last_update": "2026-11-18T07:12:44Z",
+      "status": "active", "effective_status": "active", "needs_reboot": false,
+      "updates_count": 15, "security_updates_count": 3, "total_packages": 342,
+      "reporting_state": "overdue", "update_state": "security_required"
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655440021", "friendly_name": "Database 1",
+      "hostname": "db-01.example.net", "ip": "192.0.2.21", "host_groups": [],
+      "os_type": "Debian", "os_version": "13", "last_update": "2026-11-15T22:40:00Z",
+      "status": "active", "effective_status": "inactive", "needs_reboot": true,
+      "updates_count": 0, "security_updates_count": 0, "total_packages": 410,
+      "reporting_state": "stale", "update_state": "up_to_date"
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655440031", "friendly_name": "app-02.example.net",
+      "hostname": "", "ip": "", "host_groups": [],
+      "os_type": "", "os_version": "", "last_update": "2026-11-18T08:30:00Z",
+      "status": "pending", "effective_status": "pending", "needs_reboot": false,
+      "updates_count": 0, "security_updates_count": 0, "total_packages": 0,
+      "reporting_state": "reporting", "update_state": "unknown"
+    }
+  ],
+  "total": 3
+}

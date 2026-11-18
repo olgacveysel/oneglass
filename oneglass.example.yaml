@@ -104,6 +104,17 @@ systems:
   #     groups: [Linux servers]                  # only machines, not switches or web checks
   # A rule for it: {id: zabbix-agent, require: {system: zabbix, state: [available]}}
 
+  # PatchMon 2.1 or later, with an API credential of usage type API and only the scope
+  # host: get. username is the credential's key (patchmon_ae_...); the secret goes in a variable.
+  # patchmon:
+  #   type: patchmon
+  #   options:
+  #     url: https://patchmon.example.net
+  #     username: patchmon_ae_CHANGE-ME
+  #     password_env: PATCHMON_SECRET
+  #     max_age_hours: 24                      # how long ago the agent may have reported
+  # A rule for it: {id: patchmon-agent, require: {system: patchmon, state: reporting}}
+
   # Backups: a JSON or YAML file the backup tool writes after every run, with each
   # machine's last good backup (see backups.example.json and the backup_file adapter).
   # backups:
