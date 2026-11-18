@@ -16,10 +16,9 @@ from dataclasses import dataclass
 from typing import Literal
 
 from .config import Config, ConfigError
-from .engine import build_adapter, describe
+from .engine import WORKERS, build_adapter, describe
 
 PLACEHOLDER = "CHANGE-ME"
-WORKERS = 4  # systems read at the same time: a slow or unreachable one holds up no other
 EMPTY = (
     "no records at all: is that expected? An account that may not see anything often gets an "
     "empty list instead of an error"

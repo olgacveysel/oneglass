@@ -101,7 +101,7 @@ src/oneglass/
   matching.py    Matcher: which record is the same machine as a source asset
   rules.py       Rule, Requirement, applies(), evaluate_rule()
   config.py      Config, load_config(), the strict YAML loader, secret checks
-  engine.py      run(): fetch, match, evaluate -> Report
+  engine.py      run(): fetch (fetch_all: 4 systems at a time), match, evaluate -> Report
   cli.py         Typer commands: check (exit codes: see above), show (one system's records),
                  serve (the web view), suggest (aliases to copy into the config)
   metrics.py     the report as Prometheus text format (check --format prometheus, /metrics)
