@@ -104,7 +104,7 @@ def fetch_all(adapters: dict[str, Adapter]) -> dict[str, list[Record] | Exceptio
 
     def one(adapter: Adapter) -> list[Record] | Exception:
         try:
-            return adapter.fetch()
+            return adapter.read()
         except Exception as exc:  # whatever stops one, the others are still read
             return exc
 

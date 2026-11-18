@@ -130,7 +130,7 @@ def show(
     if system not in cfg.systems:
         _fail(f"no system '{system}' in the config; there are {', '.join(sorted(cfg.systems))}")
     try:
-        records = build_adapter(cfg, system).fetch()
+        records = build_adapter(cfg, system).read()
     except ConfigError as exc:
         _fail(str(exc), exc if debug else None)
     except Exception as exc:

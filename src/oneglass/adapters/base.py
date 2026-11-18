@@ -39,6 +39,27 @@ class Adapter(ABC):
         kinds of objects separately (NetBox VMs and devices), prefix the kind: "vm:5", "device:5".
         """
 
+    def read(self) -> list[Record]:
+        """fetch(), as Oneglass calls it: an error that comes from an answer the adapter did not
+        expect (a missing field, a list where an object should be, a record that does not
+        validate) becomes an AdapterError that says so, instead of a bare Python error. The
+        original stays attached as its cause, for --debug."""
+        try:
+            return self.fetch()
+        except SHAPE_ERRORS as exc:
+            lines = str(exc).strip().splitlines()
+            what = f"{type(exc).__name__}: {lines[0]}" if lines else type(exc).__name__
+            raise AdapterError(
+                self.name,
+                f"answered in a shape Oneglass does not expect ({what}); run with --debug and "
+                "send the traceback",
+            ) from exc
+
+
+# What reading an answer of an unexpected shape raises; AdapterError, timeouts and the like are
+# not among them, so they keep their own messages
+SHAPE_ERRORS = (AttributeError, KeyError, TypeError, IndexError, ValidationError)
+
 
 def register(type_name: str) -> Callable[[type[Adapter]], type[Adapter]]:
     def decorator(cls: type[Adapter]) -> type[Adapter]:

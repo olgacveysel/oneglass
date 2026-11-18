@@ -48,7 +48,7 @@ def diagnose(config: Config, clock: Callable[[], float] = time.monotonic) -> lis
         role: Literal["source", "checked"] = "source" if name in config.sources else "checked"
         started = clock()
         try:
-            records = build_adapter(config, name).fetch()
+            records = build_adapter(config, name).read()
         except ConfigError as exc:
             message = _without_system(str(exc), name)
             return Diagnosis(name, system.type, role, "error", message, None, clock() - started)
