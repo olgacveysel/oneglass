@@ -7,7 +7,7 @@
 
 > **Status: pre-alpha.** The first real adapters (Hetzner Cloud, Hetzner Robot, Icinga 2, Xen
 > Orchestra, Harvester, Prometheus, Wazuh, iTop, Atlassian Assets, NetBox, Zabbix, Proxmox
-> VE, PatchMon, a backup file, and a hand-written machines list) are tested against answers shaped after their documentation, not yet against
+> VE, VMware vCenter, PatchMon, a backup file, and a hand-written machines list) are tested against answers shaped after their documentation, not yet against
 > live systems. The first live run is next, see [docs/ROADMAP.md](docs/ROADMAP.md).
 
 Every new server has to be added to a handful of tools: your inventory (NetBox, a CMDB), monitoring,
@@ -155,6 +155,7 @@ Every system can be the source of truth or one of the systems checked against it
 | `zabbix` | Zabbix 7.0 and later | hosts: name, visible name, interface IPs and DNS names, inventory MACs, state (available, unavailable, unknown, disabled), maintenance, groups, tags | API token of a user whose role allows only `host.get`, with Read on the host groups |
 | `netbox` | NetBox 4.2 and later | virtual machines and devices: name, primary IPs, DNS names, status, site, role, tenant, platform, tags; a UUID custom field if you keep one; NetBox filters | a token without write rights, whose user may only view VMs, devices and IP addresses |
 | `proxmox` | Proxmox VE 8 and 9 | VMs and containers of the cluster: name, SMBIOS UUID, IPs (config, guest agent, containers), MACs, status, node, pool, tags; the nodes too if asked | API token with the built-in **PVEAuditor** role on `/` |
+| `vcenter` | VMware vCenter 8 and 9 (not standalone ESXi) | VMs of every host and cluster: name, BIOS UUID (in both byte orders), MACs, hostname and IPs (VMware Tools), power state, host, cluster | user with the built-in **Read-only** role at the vCenter root, propagated |
 | `xen-orchestra` | XCP-ng, through Xen Orchestra (XOA) | VMs of every pool: name, UUID, IPs (guest tools), MACs, power state, pool, tags | user with the built-in **Read only** role (XOA: Essential+ bundle) |
 | `harvester` | SUSE Harvester | VMs of the cluster: name, hostname, firmware UUID, IPs (guest agent), MACs, status, labels | ServiceAccount token that may only get and list VMs |
 | `prometheus` | Prometheus (also Thanos, Mimir, Grafana Cloud) | machines scraped by one job (`up{job=...}`): host, up or down | none, basic auth, or a token for a proxy; the query API only reads |

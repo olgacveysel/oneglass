@@ -75,6 +75,19 @@ def norm_uuid(uuid: str) -> str:
 # machines have would only ever produce false matches or make a whole step ambiguous.
 
 
+def byte_swapped_uuid(uuid: str) -> str:
+    """The same SMBIOS UUID in the other byte order of its first three groups: vCenter says
+    4238d4b6-0090-3e75-9406-b310eafa2b1e, Windows (and Linux on SMBIOS 2.6 and later)
+    b6d43842-9000-753e-9406-b310eafa2b1e. "" for anything that is not a UUID."""
+    parts = norm_uuid(uuid).split("-")
+    if [len(p) for p in parts] != [8, 4, 4, 4, 12] or not all(
+        c in "0123456789abcdef" for p in parts for c in p
+    ):
+        return ""
+    swapped = ["".join(reversed([p[i : i + 2] for i in range(0, len(p), 2)])) for p in parts[:3]]
+    return "-".join([*swapped, *parts[3:]])
+
+
 def informative_uuid(uuid: str) -> bool:
     digits = set(uuid.replace("-", ""))
     return bool(digits) and digits != {"0"} and digits != {"f"}  # placeholders: all 0, all f

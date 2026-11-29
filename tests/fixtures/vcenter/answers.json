@@ -1,0 +1,64 @@
+{
+  "clusters": [
+    {"cluster": "domain-c8", "name": "prod-cluster", "ha_enabled": true, "drs_enabled": true}
+  ],
+  "hosts_in_domain-c8": [
+    {"host": "host-12", "name": "esx01.example.net", "connection_state": "CONNECTED", "power_state": "POWERED_ON"}
+  ],
+  "hosts": [
+    {"host": "host-12", "name": "esx01.example.net", "connection_state": "CONNECTED", "power_state": "POWERED_ON"},
+    {"host": "host-15", "name": "esx-lab.example.net", "connection_state": "CONNECTED", "power_state": "POWERED_ON"}
+  ],
+  "vms_on_host-12": [
+    {"vm": "vm-1042", "name": "web01", "power_state": "POWERED_ON", "cpu_count": 4, "memory_size_MiB": 8192},
+    {"vm": "vm-1043", "name": "db01", "power_state": "POWERED_OFF", "cpu_count": 8, "memory_size_MiB": 32768}
+  ],
+  "vms_on_host-15": [
+    {"vm": "vm-2001", "name": "legacy-app", "power_state": "POWERED_ON", "cpu_count": 2, "memory_size_MiB": 4096},
+    {"vm": "vm-9000", "name": "tmpl-rhel9", "power_state": "POWERED_OFF", "cpu_count": 2, "memory_size_MiB": 4096}
+  ],
+  "vm-1042": {
+    "name": "web01", "guest_OS": "RHEL_9_64", "power_state": "POWERED_ON",
+    "identity": {"name": "web01", "bios_uuid": "4238d4b6-0090-3e75-9406-b310eafa2b1e", "instance_uuid": "5038a1c2-7d1e-4f2a-9b3c-0d4e5f6a7b8c"},
+    "hardware": {"version": "VMX_21", "upgrade_policy": "NEVER", "upgrade_status": "NONE"},
+    "cpu": {"count": 4, "cores_per_socket": 1}, "memory": {"size_MiB": 8192},
+    "nics": {"4000": {"label": "Network adapter 1", "type": "VMXNET3", "mac_type": "ASSIGNED", "mac_address": "00:50:56:b8:00:14", "state": "CONNECTED", "start_connected": true,
+      "backing": {"type": "DISTRIBUTED_PORTGROUP", "network": "dvportgroup-21", "network_name": "VLAN100"}}}
+  },
+  "vm-1042-identity": {
+    "name": "RHEL_9_64", "family": "LINUX",
+    "full_name": {"id": "vmsg.guestos.rhel9_64Guest.label", "default_message": "Red Hat Enterprise Linux 9 (64-bit)", "args": []},
+    "host_name": "web01.example.net", "ip_address": "192.0.2.21"
+  },
+  "vm-1042-interfaces": [
+    {"nic": "4000", "mac_address": "00:50:56:b8:00:14",
+     "ip": {"ip_addresses": [
+       {"ip_address": "192.0.2.21", "prefix_length": 24, "origin": "DHCP", "state": "PREFERRED"},
+       {"ip_address": "2001:db8::21", "prefix_length": 64, "origin": "OTHER", "state": "PREFERRED"},
+       {"ip_address": "fe80::250:56ff:feb8:14", "prefix_length": 64, "origin": "LINKLAYER", "state": "UNKNOWN"}]}}
+  ],
+  "vm-1043": {
+    "name": "db01", "guest_OS": "DEBIAN_12_64", "power_state": "POWERED_OFF",
+    "identity": {"name": "db01", "bios_uuid": "42193a7f-1c2d-4e5f-8a9b-0c1d2e3f4a5b", "instance_uuid": "50190a7f-0000-4000-8000-000000000001"},
+    "hardware": {"version": "VMX_20"},
+    "nics": {"4000": {"label": "Network adapter 1", "type": "VMXNET3", "mac_address": "00:50:56:b8:00:31", "state": "NOT_CONNECTED"}}
+  },
+  "vm-2001": {
+    "name": "legacy-app", "guest_OS": "WINDOWS_SERVER_2019", "power_state": "POWERED_ON",
+    "identity": {"name": "legacy-app", "bios_uuid": "564d1a2b-3c4d-5e6f-7a8b-9c0d1e2f3a4b", "instance_uuid": "52aa0000-0000-4000-8000-000000000002"},
+    "hardware": {"version": "VMX_11"},
+    "nics": {"4000": {"label": "Network adapter 1", "type": "E1000E", "mac_address": "00:50:56:b8:20:01", "state": "CONNECTED"}}
+  },
+  "tools_not_running": {
+    "error_type": "SERVICE_UNAVAILABLE",
+    "messages": [{"args": [], "default_message": "VMware Tools is not running.", "id": "com.vmware.api.vcenter.vm.guest.tools_not_running"}]
+  },
+  "not_found": {
+    "error_type": "NOT_FOUND",
+    "messages": [{"args": ["vm-9000"], "default_message": "The virtual machine vm-9000 was not found.", "id": "com.vmware.api.vcenter.vm.not_found"}]
+  },
+  "unauthenticated": {
+    "error_type": "UNAUTHENTICATED",
+    "messages": [{"args": [], "default_message": "Authentication required.", "id": "com.vmware.vapi.endpoint.method.authentication.required"}]
+  }
+}
