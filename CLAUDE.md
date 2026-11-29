@@ -183,7 +183,7 @@ docs/ROADMAP.md  milestones
 7. Add the system to `oneglass.example.yaml` comments and to README's supported list.
 
 Done: `hetzner-cloud`, `hetzner-robot`, `icinga2`, `xen-orchestra`, `harvester`, `prometheus`,
-`wazuh`, `itop`, `atlassian-assets`, `netbox`, `zabbix`, `proxmox`, `patchmon` and `backup-file` (their module docstrings record what was
+`wazuh`, `itop`, `atlassian-assets`, `netbox`, `zabbix`, `proxmox`, `vcenter`, `patchmon` and `backup-file` (their module docstrings record what was
 checked and when). Each was built from the system's current official docs, read first; do the
 same for every new adapter. NetBox notes, checked against its docs and source (4.7) in 2026:
 - NetBox: `/api/virtualization/virtual-machines/` and `/api/dcim/devices/` (trailing slash, or a
@@ -202,6 +202,12 @@ same for every new adapter. NetBox notes, checked against its docs and source (4
   down); config per guest at its own node. PVEAuditor reads configs; the guest agent needs
   VM.GuestAgent.Audit (9, in PVEAuditor) or VM.Monitor (8, not in it). Agent errors are 500s,
   an offline node 595. Every 401 costs 3 s: never retry one.
+- vCenter (vSphere Automation API reference 8.0 U3 and 9.0, 2026): POST /api/session (basic)
+  gives a bare JSON string, sent back as `vmware-api-session-id`; DELETE /api/session at the
+  end (Api.sign_out: 200 sessions per user). /api/vcenter/vm lists at most 4000 and has no
+  paging: list per host. Templates are not listed (a stray one: 404). Guest calls answer 503
+  without VMware Tools. bios_uuid is the raw form; guests on SMBIOS 2.6+ (Windows, Linux on
+  hardware 13+) report the first three groups byte-swapped: give both (byte_swapped_uuid).
 - PatchMon (v2.1.8 source, 2026): integration API `/api/v1/api/hosts?include=stats`, one
   call, no paging; Basic auth with an API credential's key and secret (scopes host:get,
   host:delete: give only get). Agent X-API-ID/KEY are agents' own: never use them.

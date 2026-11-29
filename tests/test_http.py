@@ -626,3 +626,34 @@ def test_try_get_still_raises_for_what_is_not_accepted(mock: respx.MockRouter) -
     mock.get("/secret").respond(401)
     with api() as client:
         assert "check the token" in error_of(lambda: client.try_get("/secret", accept={595}))
+
+
+# --- sessions (vCenter): sign in, a header of its own, sign out ------------------------------
+
+
+def test_sign_in_keeps_the_adapters_own_hints(mock: respx.MockRouter) -> None:
+    mock.post("/login").respond(200, json="token")
+    mock.get("/x").respond(403)
+    with Api("netbox", options(), hints={403: "give it the Read-only role"}) as client:
+        client.sign_in("/login", ("user", SecretStr("pw-12345")))
+        assert "give it the Read-only role" in error_of(lambda: client.get("/x"))
+
+
+def test_a_session_id_in_a_header_of_its_own(mock: respx.MockRouter) -> None:
+    route = mock.get("/x").respond(200, json={})
+    with Api("netbox", options(token_env=None)) as client:
+        client.authorize(SecretStr("sess-1234"), header="vmware-api-session-id")
+        client.get("/x")
+    headers = route.calls.last.request.headers
+    assert headers["vmware-api-session-id"] == "sess-1234"
+    assert "authorization" not in headers
+
+
+def test_sign_out_ends_the_session_and_never_fails(mock: respx.MockRouter) -> None:
+    route = mock.delete("/session").respond(204)
+    with api() as client:
+        client.sign_out("/session")
+    assert route.call_count == 1
+    mock.delete("/gone").mock(side_effect=httpx.ConnectError("down"))
+    with api() as client:
+        client.sign_out("/gone")  # best effort: no exception

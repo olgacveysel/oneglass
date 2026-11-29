@@ -104,6 +104,17 @@ systems:
   #     groups: [Linux servers]                  # only machines, not switches or web checks
   # A rule for it: {id: zabbix-agent, require: {system: zabbix, state: [available]}}
 
+  # VMware vCenter 8 or 9, with a user that has the built-in Read-only role at the vCenter root
+  # (Propagate to children). Standalone ESXi hosts: through the vCenter that manages them.
+  # vcenter:
+  #   type: vcenter
+  #   options:
+  #     url: https://vcenter.example.net
+  #     ca_file: /etc/oneglass/vcenter-ca.pem    # from https://<vcenter>/certs/download.zip
+  #     username: oneglass@vsphere.local
+  #     password_env: VCENTER_PASSWORD
+  #     clusters: [prod-cluster]                 # optional: only these clusters
+
   # PatchMon 2.1 or later, with an API credential of usage type API and only the scope
   # host: get. username is the credential's key (patchmon_ae_...); the secret goes in a variable.
   # patchmon:

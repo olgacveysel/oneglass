@@ -13,6 +13,7 @@ from . import (  # noqa: F401
     patchmon,
     prometheus,
     proxmox,
+    vcenter,
     wazuh,
     xen_orchestra,
     zabbix,

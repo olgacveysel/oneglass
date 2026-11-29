@@ -2,7 +2,7 @@
 so that every adapter gets them right.
 
 It is read-only: there is no put, patch or delete. post() exists only for APIs that read through
-POST (iTop's core/get, Wazuh's login).
+POST (iTop's core/get, Wazuh's login); sign_out() only ends the session sign_in() started.
 
 Options every HTTP adapter accepts (list them in the adapter's docstring too):
   url         base URL of the API, e.g. https://netbox.example.net
@@ -183,7 +183,8 @@ class Api:
                 401: "check the username and password",
                 403: "check what the user may read",
             }
-        self._hints.update(hints or {})
+        self._own_hints = dict(hints or {})  # the adapter's words win over the general ones
+        self._hints.update(self._own_hints)
         if httpx.URL(options.url).scheme == "http" and (token is not None or basic is not None):
             secret = "password" if basic is not None else "token"
             log.warning("%s: url is http://, so the %s travels unencrypted", system, secret)
@@ -202,16 +203,33 @@ class Api:
     def __exit__(self, *exc_info: object) -> None:
         self._client.close()
 
-    def authorize(self, token: SecretStr, scheme: str = "Bearer") -> None:
-        """Use a token obtained at run time, e.g. the JWT Wazuh returns after login."""
-        self._client.headers["Authorization"] = f"{scheme} {self._reveal(token)}"
+    def authorize(
+        self, token: SecretStr, scheme: str = "Bearer", header: str = "Authorization"
+    ) -> None:
+        """Use a token obtained at run time, e.g. the JWT Wazuh returns after login. header:
+        a header of its own for it instead, without scheme (vCenter: vmware-api-session-id)."""
+        value = self._reveal(token)
+        self._client.headers[header] = f"{scheme} {value}" if header == "Authorization" else value
 
     def sign_in(self, path: str, basic: tuple[str, SecretStr]) -> Any:
         """POST to a login endpoint with basic auth for this one request, for APIs that hand out
         a token that way (Wazuh); pass the token to authorize() for the requests after it."""
-        self._hints = {401: "check the username and password", 403: "check what the user may read"}
+        self._hints = {
+            401: "check the username and password",
+            403: "check what the user may read",
+            **self._own_hints,
+        }
         auth = httpx.BasicAuth(basic[0], self._reveal(basic[1]))
         return self._request("POST", path, (), auth=auth)
+
+    def sign_out(self, path: str) -> None:
+        """End the session sign_in() started (vCenter: DELETE /api/session), so that sessions
+        do not pile up until the server refuses new ones. The only DELETE there is: it ends
+        Oneglass' own session and changes nothing else. Best effort: a failure is ignored."""
+        try:
+            self._client.request("DELETE", path)
+        except httpx.HTTPError:
+            pass
 
     def get(
         self, path: str, params: Mapping[str, Any] | None = None, *, accept: Collection[int] = ()

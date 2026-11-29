@@ -8,7 +8,7 @@ adapters with planted gaps, tests, strict typing.
 
 ## M1: first real adapters (read-only)
 Done: Hetzner Cloud, Hetzner Robot, Icinga 2, Xen Orchestra (XCP-ng), Harvester, Prometheus,
-Wazuh, iTop, Atlassian Assets (Jira Cloud), NetBox (4.2 and later), Zabbix (7.0 and later), Proxmox VE (8 and 9), PatchMon (2.1 and later) and backup freshness
+Wazuh, iTop, Atlassian Assets (Jira Cloud), NetBox (4.2 and later), Zabbix (7.0 and later), Proxmox VE (8 and 9), VMware vCenter (8 and 9), PatchMon (2.1 and later) and backup freshness
 from a file any backup tool can write (`backup-file`), tested against answers
 shaped after their docs; the first run on live systems is still to come. Several systems can be
 the source together. Also done: `oneglass show` to set up one system at a time, `oneglass
@@ -51,8 +51,8 @@ host-audit tool (for example Nöbet) as just another system.
 - Docker's default bridge (172.17.0.0/16) is always ignored. A network that really uses it loses
   IP evidence there (names still match); `matching.ignore_ips` can add networks, not remove one.
 - Differing UUIDs are now a conflict. Some tools report SMBIOS UUIDs with the first three groups
-  byte-swapped (seen with VMware); hypervisor adapters must normalize byte order. Verify per
-  system before relying on UUIDs.
+  byte-swapped (seen with VMware); hypervisor adapters must normalize byte order. The vCenter
+  adapter gives both forms; for other systems, verify before relying on UUIDs.
 - A machine listed by two sources (an XCP-ng host that is also a Hetzner Robot server) is
   ambiguous in every system. The engine warns; merging such duplicates is not supported yet, so
   list each machine in one source only.
